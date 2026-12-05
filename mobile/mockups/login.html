@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette 5.1 — Page de login</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--line:#d8e1ec}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:#e9edf2;color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh}
+  .phone{width:360px;height:640px;background:#fff;border:8px solid #333;border-radius:30px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.3)}
+  .screen{padding:24px;text-align:center;height:100%}
+  .logo{font-size:28px;font-weight:bold;color:var(--navy);margin-bottom:8px}
+  .subtitle{font-size:13px;color:#666;margin-bottom:32px}
+  .input-group{margin-bottom:16px;text-align:left}
+  .input-group label{display:block;font-size:12px;color:var(--ink-soft);margin-bottom:4px}
+  .input-group input{width:100%;padding:12px;border:1px solid var(--line);border-radius:6px;font-size:14px}
+  .role-group{margin-bottom:24px;padding:12px;border:1px solid var(--line);border-radius:6px;background:#fafafa}
+  .role-group label{font-size:13px;font-weight:600;color:var(--navy)}
+  .role-options{display:flex;gap:16px;margin-top:8px}
+  .role-option{display:flex;align-items:center;gap:6px;font-size:13px}
+  .btn{width:100%;padding:14px;background:var(--navy);color:#fff;border:none;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer;margin-top:8px}
+  .btn:hover{background:#001a33}
+  .footer{margin-top:24px;font-size:12px;color:#666}
+  .badge{position:absolute;top:12px;left:12px;font-size:10px;background:var(--gold);color:#332000;padding:2px 8px;border-radius:12px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="badge">FIGURE 5.1</div>
+  <div class="screen">
+    <div class="logo">SmartAbsence</div>
+    <div class="subtitle">Système Intelligent de Gestion des Absences</div>
+    <form>
+      <div class="input-group">
+        <label>Email</label>
+        <input type="email" placeholder="exemple@etu.uca.ma" required>
+      </div>
+      <div class="input-group">
+        <label>Mot de passe</label>
+        <input type="password" placeholder="••••••••" required>
+      </div>
+      <div class="role-group">
+        <label>Rôle</label>
+        <div class="role-options">
+          <label class="role-option"><input type="radio" name="role" value="etudiant" checked> Étudiant</label>
+          <label class="role-option"><input type="radio" name="role" value="prof"> Enseignant</label>
+          <label class="role-option"><input type="radio" name="role" value="admin"> Administrateur</label>
+        </div>
+      </div>
+      <button type="button" class="btn">Se connecter</button>
+    </form>
+    <div class="footer">FST Marrakech · Année universitaire 2026–2027</div>
+  </div>
+</div>
+</body>
+</html>

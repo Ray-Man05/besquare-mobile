@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan de conception — Semaine 1 : Maquettes Flutter</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa;--radius:6px;--sage:#5b7f5a;--clay:#a45a3f}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:#e9edf2;color:var(--ink);font-family:"Source Serif 4",Charter,Georgia,serif;font-size:10.5pt;line-height:1.56;hyphens:none;overflow-wrap:anywhere}
+  .sheet{max-width:980px;margin:24px auto;background:#fff;box-shadow:0 1px 2px rgba(10,30,60,.08),0 18px 48px rgba(10,30,60,.14);padding:0}
+  header{padding:16px 24px;border-bottom:1px solid var(--line);background:var(--navy);color:#fff}
+  header h1{margin:0;font-size:20pt;letter-spacing:-.01em}
+  header p{margin:4px 0 0;opacity:.9;font-size:9pt}
+  header .badge{display:inline-block;margin-top:7px;padding:2px 8px;border:1px solid rgba(255,255,255,.45);border-radius:999px;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:7.6pt;letter-spacing:.06em;text-transform:uppercase}
+  nav{padding:10px 24px;border-bottom:1px solid var(--line);background:var(--tint);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  nav a{color:var(--navy);text-decoration:none;margin-right:16px}
+  nav a:hover{color:var(--gold)}
+  main{padding:20px 24px}
+  h2{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:14pt;color:var(--navy);margin:24px 0 8px;border-bottom:2px solid var(--gold);padding-bottom:4px}
+  h3{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:11pt;color:var(--navy);margin:18px 0 6px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  a{color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(0,41,82,.25)}
+  a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+  code{font-family:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:8.6pt;background:#eef2f7;color:var(--navy);padding:.12em .34em;border-radius:4px}
+  pre{background:#f7f9fb;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0;overflow-x:auto}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;margin:10px 0}
+  th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:6px 8px}
+  td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fb}
+  td,th{overflow-wrap:break-word;word-break:normal}
+  .card{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:var(--radius);background:var(--tint);padding:10px 14px;margin:12px 0}
+  .card h3{margin-top:0}
+  .card--gold{border-left-color:var(--gold);background:#f8f7f3}
+  .card--clay{border-left-color:var(--clay);background:#fbf4f1}
+  .screen-card{border:1px solid var(--line);border-radius:var(--radius);background:#fff;padding:12px 16px;margin:10px 0}
+  .screen-card h3{margin-top:0}
+  .file-tree{font-family:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:8.6pt;background:#f7f9fb;padding:10px 14px;border-radius:var(--radius);margin:10px 0}
+  .file-tree span.file{color:var(--navy)}
+  .file-tree span.dir{color:var(--ink-soft);font-weight:600}
+  .checklist{list-style:none;padding-left:0}
+  .checklist li{position:relative;padding-left:22px;margin:6px 0}
+  .checklist li::before{content:"[ ]";position:absolute;left:0;top:1px;font-family:monospace;font-weight:700;color:var(--ink-soft)}
+  .meta{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8pt;color:var(--ink-soft);margin:8px 0}
+  footer{padding:16px 24px;border-top:1px solid var(--line);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.2pt;color:var(--ink-soft);text-align:center}
+  .phase{background:#fdfcf9;border:1px solid #d9cfb6;border-left:4px solid var(--gold);border-radius:var(--radius);padding:10px 14px;margin:12px 0}
+  .day{background:var(--tint);border-left:4px solid var(--navy);border-radius:var(--radius);padding:8px 12px;margin:8px 0}
+  .day h4{margin:0 0 4px 0;color:var(--navy)}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <h1>Plan de conception — Semaine 1 : Maquettes Flutter</h1>
+  <p><strong>Système Intelligent de Gestion des Absences</strong> &middot; FST Marrakech 2026–2027 &middot; 7–13 décembre 2026</p>
+  <span class="badge">Livrable : application Flutter sur Android</span>
+</header>
+
+<nav>
+  <a href="#objectif">Objectif</a>
+  <a href="#fichiers">Fichiers à créer</a>
+  <a href="#ecrans">Les 5 écrans</a>
+  <a href="#navigation">Navigation et rôles</a>
+  <a href="#theme">Thème navy/gold</a>
+  <a href="#donnees">Données fictives</a>
+
+  <a href="#acceptance">Critères d’acceptation</a>
+  <a href="#hors-perimetre">Hors périmètre</a>
+</nav>
+
+<main>
+
+<section id="objectif">
+  <h2>1. Objectif de la semaine 1</h2>
+  <p>Livrer une <strong>application Flutter fonctionnelle sur le téléphone Android</strong> (TECNO KF7j, Android 11) qui réalise les cinq maquettes HTML existantes (<code>mobile/mockups/</code>) en code Dart, avec la navigation entre écrans, le thème de l’application et des données de démonstration.</p>
+  <p>Cette semaine ne <strong>intègre pas encore Firebase</strong> ni l’API d’IA. Elle produit l’interface et la structure sur lesquelles la semaine 2 greffera l’authentification et la base de données.</p>
+</section>
+
+<section id="fichiers">
+  <h2>2. Fichiers à créer</h2>
+  <p>Le projet Flutter est créé dans <code>mobile/app/</code>. Les maquettes HTML de <code>mobile/mockups/</code> restent en tant que référence visuelle et figures du rapport ; elles ne sont pas modifiées.</p>
+
+  <div class="file-tree">
+    <span class="dir">mobile/app/</span><br>
+    &nbsp;&nbsp;<span class="file">pubspec.yaml</span> &nbsp;— dépendances Flutter (provider, intl, uuid, http)<br>
+    &nbsp;&nbsp;<span class="file">android/</span> &nbsp;— configuration Android générée par <code>flutter create</code><br>
+    &nbsp;&nbsp;<span class="dir">lib/</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="file">main.dart</span> &nbsp;— point d’entrée, thème, routes nommées<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="dir">models/</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">user.dart</span> &nbsp;— rôle (admin/prof/etudiant), nom, prénom, groupe<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">seance.dart</span> &nbsp;— id, début, fin, statut, professeur<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">presence.dart</span> &nbsp;— étudiant, séance, statut, méthode, horodatage<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">reclamation.dart</span> &nbsp;— texte, statut, date<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="dir">screens/</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">login_screen.dart</span> &nbsp;— Figure 5.1<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">teacher_dashboard.dart</span> &nbsp;— Figure 5.2<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">student_detail.dart</span> &nbsp;— Figure 5.3<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">session_history.dart</span> &nbsp;— Figure 5.4<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">session_details.dart</span> &nbsp;— Figure 5.5<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="dir">widgets/</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">app_theme.dart</span> &nbsp;— couleurs, typographie, composants réutilisables<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">nav_item.dart</span> &nbsp;— élément de navigation inférieur/lateral<br>
+    &nbsp;&nbsp;&nbsp;&nbsp;<span class="dir">mock_data/</span><br>
+    &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="file">demo_data.dart</span> &nbsp;— classes, séances, étudiants, présences fictives<br>
+    &nbsp;&nbsp;<span class="file">README.md</span> &nbsp;— comment lancer l’application sur l’appareil
+  </div>
+</section>
+
+<section id="ecrans">
+  <h2>3. Les 5 écrans (Figures 5.1–5.5)</h2>
+
+  <div class="screen-card">
+    <h3>Figure 5.1 — Page de login (<code>login_screen.dart</code>)</h3>
+    <ul>
+      <li>Champs : email, mot de passe.</li>
+      <li>Bouton “Connexion” avec indication de chargement.</li>
+      <li>Lien texte “Mot de passe oublié ?” (non fonctionnel en semaine 1).</li>
+      <li>Role inconnu : après connexion, redirection selon le rôle chargé depuis <code>demo_data.dart</code>.</li>
+    </ul>
+  </div>
+
+  <div class="screen-card">
+    <h3>Figure 5.2 — Dashboard enseignant (<code>teacher_dashboard.dart</code>)</h3>
+    <ul>
+      <li>Deux listes côte à côte ou empilées : <strong>Présents</strong> et <strong>Absents</strong>.</li>
+      <li>Liste des étudiants de la classe sélectionnée avec statut.</li>
+      <li>Bouton “Créer une nouvelle séance” → ouvre <code>session_details.dart</code>.</li>
+      <li>Indicateur visuel du rôle (professeur).</li>
+    </ul>
+  </div>
+
+  <div class="screen-card">
+    <h3>Figure 5.3 — Détail étudiant (<code>student_detail.dart</code>)</h3>
+    <ul>
+      <li>Profil : nom, prénom, groupe, email.</li>
+      <li>Statistiques : taux de présence, nombre d’absences, nombre de retards (données fictives).</li>
+      <li>Historique récent des présences (liste simple avec date, séance, statut).</li>
+      <li>Bouton “Soumettre une réclamation” (écran de saisie simple en semaine 1, envoi différé à la semaine 2).</li>
+    </ul>
+  </div>
+
+  <div class="screen-card">
+    <h3>Figure 5.4 — Historique des sessions (<code>session_history.dart</code>)</h3>
+    <ul>
+      <li>Liste des séances passées de l’enseignant connecté.</li>
+      <li>Pour chaque séance : date, durée, taux de participation, nombre de présents/absents.</li>
+      <li>Cliquer sur une séance ouvre <code>session_details.dart</code>.</li>
+    </ul>
+  </div>
+
+  <div class="screen-card">
+    <h3>Figure 5.5 — Détails d’une séance (<code>session_details.dart</code>)</h3>
+    <ul>
+      <li>En-tête : nom de la séance, date, heure de début, durée, statut (ouverte/fermée).</li>
+      <li>Taux de participation global.</li>
+      <li>Liste des présents avec horodatage.</li>
+      <li>Bouton “Marquer présent / absent / retard” par étudiant (pointage manuel, état local uniquement).</li>
+      <li>Bouton “Fermer la séance”.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="navigation">
+  <h2>4. Navigation et rôles</h2>
+  <ul>
+    <li><code>main.dart</code> définit les routes nommées : <code>/login</code>, <code>/teacher-dashboard</code>, <code>/student-detail</code>, <code>/session-history</code>, <code>/session-details</code>.</li>
+    <li>Un widget <code>AuthWrapper</code> vérifie le rôle simulé et affiche l’écran approprié après le login.</li>
+    <li>Barre de navigation inférieure (ou drawer) avec : Accueil, Mes séances, Mon profil, Déconnexion.</li>
+    <li>Le rôle étudiant voit <code>student_detail.dart</code> ; le rôle professeur voit <code>teacher_dashboard.dart</code> et <code>session_history.dart</code>.</li>
+  </ul>
+</section>
+
+<section id="theme">
+  <h2>5. Thème navy/gold</h2>
+  <div class="card card--gold">
+    <h3>Tokens de conception (<code>app_theme.dart</code>)</h3>
+    <ul>
+      <li>Couleur principale : <code>Color(0xFF002952)</code> (navy).</li>
+      <li>Couleur d’accent : <code>Color(0xFFB89D5C)</code> (gold).</li>
+      <li>Fond : <code>#F3F6FA</code>, surface carte : blanc.</li>
+      <li>Typographie : serif pour les titres (Source Serif 4 / Georgia), sans-serif pour le corps (Geist / Segoe UI).</li>
+      <li>Boutons primaires : fond navy, texte blanc, bordure arrondie.</li>
+      <li>État “présent” : puce verte ; état “absent” : puce rouge ; état “retard” : puce orange.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="donnees">
+  <h2>6. Données fictives (<code>mock_data/demo_data.dart</code>)</h2>
+  <p>Aucun appel réseau n’est effectué en semaine 1. Toutes les listes sont alimentées par des objets Dart en dur.</p>
+  <table>
+    <tr><th>Entité</th><th>Champs simulés</th><th>Exemple</th></tr>
+    <tr><td>Utilisateur</td><td>id, nom, prenom, email, role, groupe</td><td>“Prof. Bourkoukou”, role=prof</td></tr>
+    <tr><td>Classe</td><td>id, nom, code, liste d’étudiants</td><td>“L3 Informatique”, LINF-3</td></tr>
+    <tr><td>Séance</td><td>id, titre, date, debut, fin, statut, professeur</td><td>“TD Algèbre”, 07/12/2026, 08:00–10:00, ouverte</td></tr>
+    <tr><td>Présence</td><td>etudiant_id, seance_id, statut, methode, timestamp</td><td>statut=present, methode=manuel</td></tr>
+    <tr><td>Réclamation</td><td>id, etudiant_id, seance_id, texte, statut</td><td>statut=pending</td></tr>
+  </table>
+</section>
+
+<section id="acceptance">
+  <h2>7. Critères d’acceptation (fin de semaine 1)</h2>
+  <ul class="checklist">
+    <li><code>flutter doctor</code> sans erreur bloquante sur l’outil Android.</li>
+    <li>L’application se lance sur le téléphone Android (APK debug installé).</li>
+    <li>Les 5 écrans sont accessibles : login → dashboard/histoire → détail séance → détail étudiant → retour login.</li>
+    <li>Le thème navy/gold est appliqué de façon cohérente.</li>
+    <li>Le pointage manuel sur <code>session_details.dart</code> change l’état affiché (présent/absent/retard).</li>
+    <li>Aucune dépendance Firebase ou API externe n’est requise pour faire tourner l’application.</li>
+  </ul>
+</section>
+
+<section id="hors-perimetre">
+  <h2>8. Hors périmètre de la semaine 1 (reporté à la semaine 2+)</h2>
+  <ul>
+    <li>Firebase Authentication et Cloud Firestore (vraie base de données).</li>
+    <li>Connexion réseau réelle et appels API FastAPI.</li>
+    <li>Reconnaissance faciale et reconnaissance vocale.</li>
+    <li>Notifications push FCM et e-mail.</li>
+    <li>Rapports PDF/CSV.</li>
+    <li>QR code.</li>
+  </ul>
+  <div class="card card--clay">
+    <h3>Règle de priorité (parcours d’or)</h3>
+    <p>En cas de retard, l’ordre de sacrifice est : <strong>PDF → e-mail → détection d’anomalies → QR → push FCM</strong>. Le parcours d’or ne doit jamais être sacrifié : <em>connexion → séance → pointage manuel/visuel → validation → réclamation → correction</em>.</p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <p>Semaine 1 — Maquettes Flutter &middot; Smart Absence Management Project &middot; Conçu le 5 décembre 2026</p>
+</footer>
+</div>
+</body>
+</html>

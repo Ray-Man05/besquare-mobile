@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Absence Management — Implementation Plan</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa;--radius:6px;--sage:#5b7f5a;--clay:#a45a3f}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:#e9edf2;color:var(--ink);font-family:"Source Serif 4",Charter,Georgia,serif;font-size:10.5pt;line-height:1.56;hyphens:none;overflow-wrap:anywhere}
+  .sheet{max-width:900px;margin:28px auto;background:#fff;box-shadow:0 1px 2px rgba(10,30,60,.08),0 18px 48px rgba(10,30,60,.14);padding:0}
+  header{padding:16px 24px;border-bottom:1px solid var(--line);background:var(--navy);color:#fff}
+  header h1{margin:0;font-size:20pt;letter-spacing:-.01em}
+  header p{margin:4px 0 0;opacity:.9;font-size:9pt}
+  header .badge{display:inline-block;margin-top:7px;padding:2px 8px;border:1px solid rgba(255,255,255,.45);border-radius:999px;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:7.6pt;letter-spacing:.06em;text-transform:uppercase}
+  nav{padding:10px 24px;border-bottom:1px solid var(--line);background:var(--tint);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  nav a{color:var(--navy);text-decoration:none;margin-right:16px}
+  nav a:hover{color:var(--gold)}
+  main{padding:20px 24px}
+  h2{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:14pt;color:var(--navy);margin:22px 0 8px;border-bottom:2px solid var(--gold);padding-bottom:4px}
+  h3{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:11pt;color:var(--navy);margin:16px 0 6px}
+  h4{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:10pt;color:var(--ink);margin:12px 0 4px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  a{color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(0,41,82,.25)}
+  a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+  code{font-family:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:8.6pt;background:#eef2f7;color:var(--navy);padding:.12em .34em;border-radius:4px}
+  pre{background:#f7f9fb;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0;overflow-x:auto}
+  pre code{background:none;color:inherit;padding:0}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;margin:10px 0}
+  th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:6px 8px}
+  td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fb}
+  td,th{overflow-wrap:break-word;word-break:normal}
+  blockquote{margin:10px 0;padding:8px 14px;border-left:4px solid var(--gold);background:#f8f7f3;color:var(--ink-soft)}
+  .card{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:var(--radius);background:var(--tint);padding:10px 14px;margin:12px 0}
+  .card h3{margin-top:0}
+  .meta{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8pt;color:var(--ink-soft);margin:8px 0}
+  footer{padding:16px 24px;border-top:1px solid var(--line);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.2pt;color:var(--ink-soft);text-align:center}
+  @media print{body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none}nav{display:none}a{color:var(--ink);border-bottom:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <h1>Smart Absence Management — Implementation Plan</h1>
+  <p>Based on Cahier de Charges (FST Marrakech, 2026–2027) &amp;middot; Flutter + Firebase + FastAPI &amp;middot; 4-week demo schedule<span class="badge">Updated 5 December 2026</span></p>
+</header>
+
+<nav>
+  <a href="#global-constraints-from-cahier-de-charges">Global Constraints (from Cahier de Charges)</a>
+  <a href="#phase-1-research-and-preparation-cahier-de-charges-71-4">Phase 1 — Research and preparation (Cahier de Charges §7.1, §4)</a>
+  <a href="#phase-2-core-feature-development-cahier-de-charges-72">Phase 2 — Core feature development (Cahier de Charges §7.2)</a>
+  <a href="#phase-3-intelligent-features-cahier-de-charges-73">Phase 3 — Intelligent features (Cahier de Charges §7.3)</a>
+  <a href="#phase-4-integration-and-testing-cahier-de-charges-74">Phase 4 — Integration and testing (Cahier de Charges §7.4)</a>
+  <a href="#self-review">Self-Review</a>
+</nav>
+
+<main>
+<h1 id="smart-absence-management-implementation-plan">Smart Absence Management — Implementation Plan</h1>
+<blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Build the Système Intelligent de Gestion des Absences (Smart Absence Management System) as specified in the Cahier de Charges (2026–2027, FST Marrakech), following its four development phases. Mobile frontend: Flutter <strong>or</strong> React Native (professor emphasized Flutter).</p>
+<p><strong>Source spec:</strong> <code>mobile-minip/README.md</code> (Cahier de Charges content) and <code>mobile-minip/class_diagram.md</code> in this repo.</p>
+<p><strong>Tech Stack:</strong> Python 3.12+ backend (Flask/FastAPI), PostgreSQL, Flutter/React Native mobile, face_recognition/opencv (prototype), faster-whisper (voice), MediaPipe/ONNX Runtime (future).</p>
+<h2 id="global-constraints-from-cahier-de-charges">Global Constraints (from Cahier de Charges)</h2>
+<ul>
+<li>Three roles: Admin, Teacher (Prof), Student (Etudiant) — Chapter 1</li>
+<li>Face login: students register multiple photos at enrollment; teacher scans classroom; system proposes matches; teacher validates — Chapter 3.1</li>
+<li>Voice roll call: teacher activates mic, system calls names, STT converts responses, matches to DB, presence recorded after validation — Chapter 3.2</li>
+<li>QR code, statistics, anomaly detection, PDF reports — optional (Chapter 3.3)</li>
+<li>Session management: teacher creates session with start time + duration; session can stay open until manually stopped (with max duration); each presence record has a timestamp for lateness detection — Chapter 2.5</li>
+<li>Complaint workflow: teacher marks absent → student notified → student submits complaint → teacher accepts/rejects → attendance corrected — Chapter 2.4</li>
+<li>Privacy: special attention to biometric data consent (photos, voice recordings) — Chapter 4.3</li>
+<li>Mobile: Flutter or React Native (not native Kotlin)</li>
+</ul>
+<h2 id="phase-1-research-and-preparation-cahier-de-charges-71-4">Phase 1 — Research and preparation (Cahier de Charges §7.1, §4)</h2>
+<p><strong>Goal:</strong> Study existing attendance management systems and technologies; define feasibility and scope; elaborate cahier des charges; design mockups; design DB schema.</p>
+<table>
+<thead>
+<tr>
+<th>Task</th>
+<th>Files</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>T-1.1</td>
+<td><code>docs/research/existing_systems.md</code></td>
+<td>Research existing attendance management systems (online) — features, tech stacks, pricing, limitations</td>
+</tr>
+<tr>
+<td>T-1.2</td>
+<td><code>docs/research/face_recognition_libs.md</code></td>
+<td>Research face detection/recognition libraries &amp; APIs (OpenCV, face_recognition, MediaPipe, InsightFace, DeepFace, AWS Rekognition, Azure Face)</td>
+</tr>
+<tr>
+<td>T-1.3</td>
+<td><code>docs/research/voice_recognition_libs.md</code></td>
+<td>Research speech-to-text technologies (Whisper, Vosk, Google Speech-to-Text, Azure Speech, faster-whisper)</td>
+</tr>
+<tr>
+<td>T-1.4</td>
+<td><code>docs/research/notification_services.md</code></td>
+<td>Research notification services (email, push, Firebase, OneSignal)</td>
+</tr>
+<tr>
+<td>T-1.5</td>
+<td><code>docs/research/feasibility.md</code></td>
+<td>Feasibility study: reusable solutions, achievable features within timeline, technical constraints</td>
+</tr>
+<tr>
+<td>T-1.6</td>
+<td><code>docs/cahier_des_charges.md</code></td>
+<td>Elaborate cahier des charges (refine the existing document)</td>
+</tr>
+<tr>
+<td>T-1.7</td>
+<td><code>mobile/mockups/</code></td>
+<td>Design mockups: login page, teacher dashboard, student detail, session history, session details (matching Cahier de Charges figures 5.1–5.5)</td>
+</tr>
+<tr>
+<td>T-1.8</td>
+<td><code>backend/app/models.py</code></td>
+<td>Design DB schema matching class_diagram.md: User/Admin/Prof/Etudiant, Seance, Presence, Reclamation, Video</td>
+</tr>
+</tbody>
+</table>
+<h3 id="task-t-11-research-existing-attendance-systems">Task T-1.1: Research existing attendance systems</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Search online for existing attendance management systems (open source and commercial)</li>
+<li>[ ] <strong>Step 2:</strong> Document features, tech stacks, pricing, limitations in <code>docs/research/existing_systems.md</code></li>
+<li>[ ] <strong>Step 3:</strong> Identify what can be reused vs. built from scratch</li>
+<li>[ ] <strong>Step 4:</strong> Commit</li>
+</ul>
+<h3 id="task-t-12-research-face-recognition-libraries">Task T-1.2: Research face recognition libraries</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Research OpenCV, face_recognition, MediaPipe, InsightFace, DeepFace, AWS Rekognition, Azure Face API</li>
+<li>[ ] <strong>Step 2:</strong> Document capabilities, licenses, accuracy, mobile suitability in <code>docs/research/face_recognition_libs.md</code></li>
+<li>[ ] <strong>Step 3:</strong> Select candidate for prototype (face_recognition for MVP, MediaPipe/ONNX for production)</li>
+<li>[ ] <strong>Step 4:</strong> Commit</li>
+</ul>
+<h3 id="task-t-13-research-voice-recognition-technologies">Task T-1.3: Research voice recognition technologies</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Research Whisper, Vosk, Google Speech-to-Text, Azure Speech, faster-whisper</li>
+<li>[ ] <strong>Step 2:</strong> Document capabilities, licenses, accuracy, language support (FR/AR) in <code>docs/research/voice_recognition_libs.md</code></li>
+<li>[ ] <strong>Step 3:</strong> Select candidate (faster-whisper for server, Vosk for offline mobile)</li>
+<li>[ ] <strong>Step 4:</strong> Commit</li>
+</ul>
+<h3 id="task-t-14-research-notification-services">Task T-1.4: Research notification services</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Research email (SMTP/SendGrid), push (Firebase FCM, OneSignal), in-app notifications</li>
+<li>[ ] <strong>Step 2:</strong> Document in <code>docs/research/notification_services.md</code></li>
+<li>[ ] <strong>Step 3:</strong> Commit</li>
+</ul>
+<h3 id="task-t-15-feasibility-study">Task T-1.5: Feasibility study</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Document reusable solutions, achievable features, technical constraints in <code>docs/research/feasibility.md</code></li>
+<li>[ ] <strong>Step 2:</strong> Commit</li>
+</ul>
+<h3 id="task-t-16-elaborate-cahier-des-charges">Task T-1.6: Elaborate cahier des charges</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Refine existing Cahier de Charges document based on research findings</li>
+<li>[ ] <strong>Step 2:</strong> Commit <code>docs/cahier_des_charges.md</code></li>
+</ul>
+<h3 id="task-t-17-design-mockups">Task T-1.7: Design mockups</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Design login page (Figure 5.1)</li>
+<li>[ ] <strong>Step 2:</strong> Design teacher dashboard with present/absent lists (Figure 5.2)</li>
+<li>[ ] <strong>Step 3:</strong> Design student detail with absence rate statistics (Figure 5.3)</li>
+<li>[ ] <strong>Step 4:</strong> Design professor session history (Figure 5.4)</li>
+<li>[ ] <strong>Step 5:</strong> Design session details with participation rate and present list (Figure 5.5)</li>
+<li>[ ] <strong>Step 6:</strong> Commit <code>mobile/mockups/</code></li>
+</ul>
+<h3 id="task-t-18-design-db-schema">Task T-1.8: Design DB schema</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Define User/Admin/Prof/Etudiant with inheritance (class_diagram.md)</li>
+<li>[ ] <strong>Step 2:</strong> Define Seance (start time, duration, finished, prof_id, video_id)</li>
+<li>[ ] <strong>Step 3:</strong> Define Presence (etudiant_id, seance_id, present, checked_by_human, timestamp, method)</li>
+<li>[ ] <strong>Step 4:</strong> Define Reclamation (date, student_id, seance_id, text, raison, status)</li>
+<li>[ ] <strong>Step 5:</strong> Define Video (seance_id, file_path, type: audio/video)</li>
+<li>[ ] <strong>Step 6:</strong> Commit <code>backend/app/models.py</code></li>
+</ul>
+<hr>
+<h2 id="phase-2-core-feature-development-cahier-de-charges-72">Phase 2 — Core feature development (Cahier de Charges §7.2)</h2>
+<p><strong>Goal:</strong> Authentication, class/student management, attendance sessions, manual pointage.</p>
+<h3 id="task-t-21-authentication-and-account-management">Task T-2.1: Authentication and account management</h3>
+<p><strong>Files:</strong>
+- Create: <code>backend/app/auth.py</code>
+- Create: <code>backend/app/routes/auth.py</code>
+- Create: <code>backend/tests/test_auth.py</code>
+- Modify: <code>backend/app/main.py</code></p>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_register_and_authenticate</code></li>
+<li>[ ] <strong>Step 2:</strong> Implement bcrypt/argon2 hashing, JWT tokens, role-based decorators (Admin/Prof/Etudiant)</li>
+<li>[ ] <strong>Step 3:</strong> Endpoints: <code>POST /auth/register</code>, <code>POST /auth/login</code>, <code>GET /auth/me</code></li>
+<li>[ ] <strong>Step 4:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<h3 id="task-t-22-class-and-student-management">Task T-2.2: Class and student management</h3>
+<p><strong>Files:</strong>
+- Create: <code>backend/app/routes/academic.py</code>
+- Create: <code>backend/tests/test_academic.py</code>
+- Modify: <code>backend/app/main.py</code></p>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_create_class_and_enroll_student</code></li>
+<li>[ ] <strong>Step 2:</strong> Implement CRUD: create/modify/delete classes, manage students/teachers, assign roles</li>
+<li>[ ] <strong>Step 3:</strong> Endpoints: <code>GET /classes</code>, <code>POST /classes</code>, <code>GET /classes/{id}/students</code>, <code>POST /classes/{id}/students</code></li>
+<li>[ ] <strong>Step 4:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<h3 id="task-t-23-attendance-sessions">Task T-2.3: Attendance sessions</h3>
+<p><strong>Files:</strong>
+- Create: <code>backend/app/routes/attendance.py</code>
+- Create: <code>backend/tests/test_attendance.py</code>
+- Modify: <code>backend/app/main.py</code></p>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_create_session_with_start_and_duration</code></li>
+<li>[ ] <strong>Step 2:</strong> Implement session creation (start time + duration), open/closed states, max duration limit</li>
+<li>[ ] <strong>Step 3:</strong> Each presence record gets timestamp for lateness detection</li>
+<li>[ ] <strong>Step 4:</strong> Endpoints: <code>POST /sessions</code>, <code>GET /sessions</code>, <code>GET /sessions/{id}</code></li>
+<li>[ ] <strong>Step 4:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<h3 id="task-t-24-manual-pointage-mark-presentabsentlate">Task T-2.4: Manual pointage (mark present/absent/late)</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_mark_presence_manual</code></li>
+<li>[ ] <strong>Step 2:</strong> Implement manual marking: present/absent/late with timestamp</li>
+<li>[ ] <strong>Step 3:</strong> Allow modification of attendance records</li>
+<li>[ ] <strong>Step 4:</strong> Endpoint: <code>POST /sessions/{id}/presence</code></li>
+<li>[ ] <strong>Step 5:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<hr>
+<h2 id="phase-3-intelligent-features-cahier-de-charges-73">Phase 3 — Intelligent features (Cahier de Charges §7.3)</h2>
+<p><strong>Goal:</strong> Face recognition, voice recognition, complaints system, statistics, PDF reports.</p>
+<h3 id="task-t-31-face-recognition-enrollment">Task T-3.1: Face recognition — enrollment</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_enroll_face_multiple_photos</code></li>
+<li>[ ] <strong>Step 2:</strong> Adapt <code>face_test/face_recognition_demo.py</code> for multi-photo enrollment per student</li>
+<li>[ ] <strong>Step 3:</strong> Store embeddings (not raw images) with consent tracking</li>
+<li>[ ] <strong>Step 4:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<h3 id="task-t-32-face-recognition-classroom-scan">Task T-3.2: Face recognition — classroom scan</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_scan_classroom_propose_matches</code></li>
+<li>[ ] <strong>Step 2:</strong> Teacher activates camera; system detects faces; compares to enrolled embeddings</li>
+<li>[ ] <strong>Step 3:</strong> System proposes identified students as present; teacher validates</li>
+<li>[ ] <strong>Step 4:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<h3 id="task-t-33-voice-roll-call">Task T-3.3: Voice roll call</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_voice_roll_call_match_names</code></li>
+<li>[ ] <strong>Step 2:</strong> Teacher activates mic; system calls student names; STT converts responses</li>
+<li>[ ] <strong>Step 3:</strong> Match responses to DB; presence recorded after teacher validation</li>
+<li>[ ] <strong>Step 4:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<h3 id="task-t-34-complaints-and-notifications">Task T-3.4: Complaints and notifications</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_submit_and_review_complaint</code></li>
+<li>[ ] <strong>Step 2:</strong> Implement complaint workflow (submit → teacher review → accept/reject → correct attendance)</li>
+<li>[ ] <strong>Step 3:</strong> Email notifications to students when marked absent</li>
+<li>[ ] <strong>Step 4:</strong> Endpoints: <code>POST /reclamations</code>, <code>GET /reclamations</code>, <code>POST /reclamations/{id}/review</code></li>
+<li>[ ] <strong>Step 5:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<h3 id="task-t-35-statistics-and-pdf-reports">Task T-3.5: Statistics and PDF reports</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Write failing test <code>test_generate_absence_report</code></li>
+<li>[ ] <strong>Step 2:</strong> Calculate absence rates, presence trends, individual reports</li>
+<li>[ ] <strong>Step 3:</strong> Generate PDF reports</li>
+<li>[ ] <strong>Step 4:</strong> Run test — expect PASS</li>
+<li>[ ] <strong>Step 5:</strong> Commit</li>
+</ul>
+<hr>
+<h2 id="phase-4-integration-and-testing-cahier-de-charges-74">Phase 4 — Integration and testing (Cahier de Charges §7.4)</h2>
+<p><strong>Goal:</strong> Integrate modules, test all features, verify manual and automated pointage.</p>
+<h3 id="task-t-41-module-integration">Task T-4.1: Module integration</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Wire all backend routes together</li>
+<li>[ ] <strong>Step 2:</strong> Connect Flutter/React Native frontend to backend API</li>
+<li>[ ] <strong>Step 3:</strong> Commit</li>
+</ul>
+<h3 id="task-t-42-end-to-end-testing">Task T-4.2: End-to-end testing</h3>
+<ul>
+<li>[ ] <strong>Step 1:</strong> Test full flow: login → create class → enroll → create session → manual pointage → face scan → voice roll call → complaint → report</li>
+<li>[ ] <strong>Step 2:</strong> Verify manual and automated pointage work correctly</li>
+<li>[ ] <strong>Step 3:</strong> Commit</li>
+</ul>
+<hr>
+<h2 id="self-review">Self-Review</h2>
+<p><strong>1. Spec coverage:</strong> All Cahier de Ch chapters covered — roles ✓ (T-2.1), features ✓ (T-2.2 to T-3.5), intelligent features ✓ (T-3.1 to T-3.3), research/feasibility ✓ (T-1.1 to T-1.5), privacy ✓ (constraints + T-3.1 consent), mockups ✓ (T-1.7), class diagram ✓ (T-1.8), 4 phases ✓ (T-1 to T-4).</p>
+<p><strong>2. Mobile: Flutter</strong> per professor emphasis; React Native interchangeable.</p>
+<p><strong>3. Privacy:</strong> Biometric consent addressed in T-3.1 (store embeddings not raw images) and per Chapter 4.3.</p>
+<p><strong>4. Phase structure:</strong> Matches Cahier de Charges §7.1–§7.4 exactly.</p>
+<hr>
+<p><strong>Plan complete.</strong> Please review. Does it capture what you want from the Cahier de Charges?</p>
+<p><strong>Execution approach:</strong> I recommend <strong>Native</strong> (I implement all tasks, one reviewer at the end) — the plan has clear interfaces and the face_test prototype is a working starting point. Which approach should we use?</p>
+</main>
+
+<footer>
+  <p>Smart Absence Management Project &middot; Updated 5 December 2026</p>
+</footer>
+</div>
+</body>
+</html>

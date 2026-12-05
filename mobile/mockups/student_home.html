@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette 5.7 — Espace Étudiant</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:var(--tint);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh}
+  .phone{width:360px;height:640px;background:#fff;border:8px solid #333;border-radius:30px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,0.25)}
+  .header{background:var(--navy);color:#fff;padding:16px}
+  .badge{font-size:10px;background:var(--gold);color:#332000;padding:2px 8px;border-radius:12px;display:inline-block;margin-bottom:8px;font-weight:bold}
+  .title{font-size:18px;font-weight:bold;margin:0}
+  .sub{font-size:12px;opacity:.9;margin:0}
+  .content{padding:16px;height:calc(100% - 120px);overflow-y:auto}
+  .kpi-row{display:flex;gap:10px;margin-bottom:16px}
+  .kpi-box{flex:1;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+  .kpi-num{font-size:20px;font-weight:bold;color:var(--navy)}
+  .kpi-lbl{font-size:10px;color:var(--ink-soft);margin-top:2px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+  .card-title{font-size:13px;font-weight:bold;color:var(--navy);margin-bottom:8px}
+  .history-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--tint)}
+  .history-item:last-child{border-bottom:none}
+  .session-title{font-size:12px;font-weight:600}
+  .session-meta{font-size:10px;color:var(--ink-soft)}
+  .status-badge{font-size:10px;padding:3px 8px;border-radius:12px;font-weight:bold}
+  .status--present{background:#e7f4e4;color:#2d5a27}
+  .status--absent{background:#fdecea;color:#8a1f1f}
+  .status--retard{background:#fff4e5;color:#b76e00}
+  .footer{padding:12px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-soft);background:#fff}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="header">
+    <div class="badge">FIGURE 5.7</div>
+    <div class="title">Mon Espace Étudiant</div>
+    <div class="sub">Salmane Elouzi · L3 Informatique</div>
+  </div>
+  <div class="content">
+    <div class="kpi-row">
+      <div class="kpi-box"><div class="kpi-num">75%</div><div class="kpi-lbl">Taux de présence</div></div>
+      <div class="kpi-box"><div class="kpi-num">1</div><div class="kpi-lbl">Absence</div></div>
+      <div class="kpi-box"><div class="kpi-num">1</div><div class="kpi-lbl">Retard</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Dernières Séances</div>
+      <div class="history-item">
+        <div><div class="session-title">TD Algèbre</div><div class="session-meta">Aujourd'hui 08:00 · Face (95%)</div></div>
+        <span class="status-badge status--present">PRÉSENT</span>
+      </div>
+      <div class="history-item">
+        <div><div class="session-title">Cours de Programmation</div><div class="session-meta">Hier 10:00 · Face (94%)</div></div>
+        <span class="status-badge status--present">PRÉSENT</span>
+      </div>
+      <div class="history-item">
+        <div><div class="session-title">TD Statistiques</div><div class="session-meta">Il y a 3 jours 14:00 · Manuel</div></div>
+        <span class="status-badge status--absent">ABSENT</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Consentement Biométrique</div>
+      <div style="font-size:11px;color:#2d5a27;font-weight:600">✓ Reconnaissance faciale autorisée (Loi 09-08)</div>
+    </div>
+  </div>
+  <div class="footer">SmartAbsence · FST Marrakech</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research: Existing Attendance Management Systems</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa;--radius:6px;--sage:#5b7f5a;--clay:#a45a3f}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:#e9edf2;color:var(--ink);font-family:"Source Serif 4",Charter,Georgia,serif;font-size:10.5pt;line-height:1.56;hyphens:none;overflow-wrap:anywhere}
+  .sheet{max-width:900px;margin:28px auto;background:#fff;box-shadow:0 1px 2px rgba(10,30,60,.08),0 18px 48px rgba(10,30,60,.14);padding:0}
+  header{padding:16px 24px;border-bottom:1px solid var(--line);background:var(--navy);color:#fff}
+  header h1{margin:0;font-size:20pt;letter-spacing:-.01em}
+  header p{margin:4px 0 0;opacity:.9;font-size:9pt}
+  header .badge{display:inline-block;margin-top:7px;padding:2px 8px;border:1px solid rgba(255,255,255,.45);border-radius:999px;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:7.6pt;letter-spacing:.06em;text-transform:uppercase}
+  nav{padding:10px 24px;border-bottom:1px solid var(--line);background:var(--tint);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  nav a{color:var(--navy);text-decoration:none;margin-right:16px}
+  nav a:hover{color:var(--gold)}
+  main{padding:20px 24px}
+  h2{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:14pt;color:var(--navy);margin:22px 0 8px;border-bottom:2px solid var(--gold);padding-bottom:4px}
+  h3{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:11pt;color:var(--navy);margin:16px 0 6px}
+  h4{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:10pt;color:var(--ink);margin:12px 0 4px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  a{color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(0,41,82,.25)}
+  a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+  code{font-family:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:8.6pt;background:#eef2f7;color:var(--navy);padding:.12em .34em;border-radius:4px}
+  pre{background:#f7f9fb;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0;overflow-x:auto}
+  pre code{background:none;color:inherit;padding:0}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;margin:10px 0}
+  th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:6px 8px}
+  td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fb}
+  td,th{overflow-wrap:break-word;word-break:normal}
+  blockquote{margin:10px 0;padding:8px 14px;border-left:4px solid var(--gold);background:#f8f7f3;color:var(--ink-soft)}
+  .card{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:var(--radius);background:var(--tint);padding:10px 14px;margin:12px 0}
+  .card h3{margin-top:0}
+  .meta{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8pt;color:var(--ink-soft);margin:8px 0}
+  footer{padding:16px 24px;border-top:1px solid var(--line);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.2pt;color:var(--ink-soft);text-align:center}
+  @media print{body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none}nav{display:none}a{color:var(--ink);border-bottom:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <h1>Research: Existing Attendance Management Systems</h1>
+  <p>Phase 1 — Research and preparation &amp;middot; Task T-1.1 &amp;middot; Smart Absence Management, FST Marrakech<span class="badge">Verified 5 December 2026</span></p>
+</header>
+
+<nav>
+  <a href="#executive-summary">Executive summary</a>
+  <a href="#open-source-systems">Open-source systems</a>
+  <a href="#commercial-saas-systems">Commercial / SaaS systems</a>
+  <a href="#moroccan-context">Moroccan context</a>
+  <a href="#gap-analysis-against-the-cahier-des-charges">Gap analysis against the Cahier des Charges</a>
+  <a href="#recommendation">Recommendation</a>
+  <a href="#what-can-be-reused-from-this-repository">What can be reused from this repository</a>
+  <a href="#what-must-be-built">What must be built</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<main>
+<h1 id="research-existing-attendance-management-systems">Research: Existing Attendance Management Systems</h1>
+<p><strong>Date:</strong> 5 December 2026<br>
+<strong>Phase:</strong> 1 — Research and preparation (Cahier des Charges §4.1, §7.1)<br>
+<strong>Task:</strong> T-1.1 — Survey open-source and commercial attendance systems<br>
+<strong>Verification:</strong> Primary sources consulted on 5 December 2026. GitHub metrics come from the GitHub REST API; prices come from vendor pages. Star counts and prices are snapshots and will change.</p>
+<h2 id="executive-summary">Executive summary</h2>
+<ol>
+<li>Mature attendance features exist in school ERPs and LMS platforms, but <strong>none implements the Cahier des Charges workflow</strong>: teacher-initiated session, AI proposal, mandatory human validation, student complaint, review, and correction.</li>
+<li>Open-source options are <strong>full platforms</strong> (Moodle, Gibbon, OpenEduCat). Reusing their code means adopting PHP/Odoo stacks and their data models. Their value here is domain and UX reference, not code reuse.</li>
+<li>Commercial systems are <strong>institution-wide and priced per active student</strong> (Classe365 Core: $100/month for 1–100 students). Most others still quote on request. None is designed for a 2–3 student project or for the FST Marrakech context.</li>
+<li>Morocco already has <strong>Massar</strong> for schools and <strong>Apogée</strong> for universities. Both manage student records; neither captures classroom presence automatically, and neither exposes a documented public API for this use case.</li>
+<li>The project should therefore build a <strong>focused attendance module</strong> and integrate with existing systems through export/import, not by forking an ERP.</li>
+</ol>
+<blockquote>
+<p><strong>Stack update — 5 December 2026.</strong> The professor has made <strong>Flutter/Dart mandatory</strong> and set four weekly milestones ending with a demo in the week of 28 December. The recommendation is now <strong>Flutter + Firebase (Authentication/Firestore) + a thin FastAPI AI service</strong>. React Native is no longer a fallback, and the PostgreSQL-first backend is retired. See <code>docs/superpowers/specs/2026-12-05-flutter-firebase-design.md</code>.</p>
+</blockquote>
+<h2 id="open-source-systems">Open-source systems</h2>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Stack</th>
+<th>Attendance capabilities</th>
+<th>License</th>
+<th>Maintenance (5 Dec 2026)</th>
+<th>Fit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Moodle Attendance</strong> <code>(mod_attendance)</code></td>
+<td>PHP, MySQL</td>
+<td>Session log per course, student self-report option, reports, optional grade</td>
+<td>GPL-3.0 (Moodle ecosystem)</td>
+<td>91 stars; last push 4 Dec 2026; supports Moodle 4.5–5.3</td>
+<td>Plugin only; useful reference for sessions and reports</td>
+</tr>
+<tr>
+<td><strong>Gibbon</strong></td>
+<td>PHP, MySQL</td>
+<td>Form-group and individual attendance, recent/full history, future absences, evacuation reports, parent view</td>
+<td>GPL-3.0</td>
+<td>646 stars; last push 4 Dec 2026</td>
+<td>Full school platform; too broad for this project</td>
+</tr>
+<tr>
+<td><strong>OpenEduCat</strong></td>
+<td>Python (Odoo), PostgreSQL</td>
+<td>Attendance inside a full education ERP (students, faculty, courses, exams)</td>
+<td>LGPL-3.0 (per repository <code>LICENSE</code>)</td>
+<td>919 stars; last push 25 Nov 2026</td>
+<td>Heavy ERP; Odoo 16 module, not a mobile-first attendance tool</td>
+</tr>
+<tr>
+<td><strong>Fedena</strong></td>
+<td>Ruby on Rails, MySQL</td>
+<td>Historical student information and attendance</td>
+<td>Proprietary / open-core</td>
+<td>Original <code>foradian/fedena</code> repository unmaintained since 2012</td>
+<td>Not a reliable current open-source option</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Biometrics:</strong> none of the four ships production-grade face or voice attendance. Any biometric claim would require a separate integration and a separate legal review.</p>
+<h3 id="what-is-worth-borrowing">What is worth borrowing</h3>
+<ul>
+<li><strong>Session model:</strong> a session belongs to a course/class, has a date/time, a state (open/closed), and a roster snapshot.</li>
+<li><strong>Status model:</strong> present / absent / late / excused, with a reason and an audit trail.</li>
+<li><strong>Reporting:</strong> per-student history and per-session summary; export for administration.</li>
+<li><strong>Parent/student view:</strong> Gibbon's parent visibility is a good pattern for the student complaint screen.</li>
+<li><strong>Self-check-in:</strong> Moodle's optional student self-report is a reminder that the student side can be a first-class flow, not only a teacher tool.</li>
+</ul>
+<p>Do <strong>not</strong> copy GPL/LGPL code into a differently licensed project without checking compatibility. The safer route is to reimplement the small set of features the Cahier actually requires.</p>
+<h2 id="commercial-saas-systems">Commercial / SaaS systems</h2>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Scope</th>
+<th>Attendance / biometrics</th>
+<th>Pricing model</th>
+<th>Relevance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Classe365</strong></td>
+<td>SIS + LMS + admissions + billing</td>
+<td>Attendance included; no native face recognition</td>
+<td>Vendor page: <strong>Core $100/month for 1–100 active students</strong>, $250/month for 101–250; unlimited teachers/parents/staff; 15-day trial [S7]</td>
+<td>Good feature benchmark; not affordable or controllable for this project</td>
+</tr>
+<tr>
+<td><strong>MyClassCampus</strong></td>
+<td>Mobile campus app for schools</td>
+<td>Attendance; biometric hardware integration (fingerprint/face)</td>
+<td>Quote only</td>
+<td>Shows the biometric hardware model; depends on devices and vendor</td>
+</tr>
+<tr>
+<td><strong>PowerSchool</strong></td>
+<td>K-12 SIS</td>
+<td>Attendance, grades, analytics</td>
+<td>Enterprise subscription</td>
+<td>US K-12 focus; not a fit</td>
+</tr>
+<tr>
+<td><strong>Infinite Campus</strong></td>
+<td>K-12 SIS</td>
+<td>Attendance, grading, parent portal</td>
+<td>Enterprise subscription</td>
+<td>Same; useful only as a feature reference</td>
+</tr>
+</tbody>
+</table>
+<p>The commercial market confirms two things: attendance is usually a <strong>module inside a larger SIS</strong>, and biometric attendance is usually <strong>hardware-based</strong> (turnstiles, fingerprint terminals), not a phone camera scanning a classroom.</p>
+<h2 id="moroccan-context">Moroccan context</h2>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Operator</th>
+<th>Scope</th>
+<th>Attendance relevance</th>
+<th>Integration reality</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Massar</strong></td>
+<td>Ministry of National Education (MEN)</td>
+<td>School information system for primary/secondary education; registration, schooling path, grades, absences</td>
+<td>Students and parents can consult absences through <strong>Moutamadris</strong> [S11]</td>
+<td>No documented public API for third-party classroom capture; export/import only</td>
+</tr>
+<tr>
+<td><strong>Apogée</strong></td>
+<td>AMUE (France), deployed in Morocco</td>
+<td>University scolarité: administrative and pedagogical registration, exams, grades, diplomas</td>
+<td>Does <strong>not</strong> capture classroom presence; it is a scolarité system, not an attendance terminal [S12][S13]</td>
+<td>Proprietary; integration would be export-based, not a plugin</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Key point:</strong> Massar covers schools, not universities. Apogée covers universities, including most Moroccan universities, but it manages <strong>scolarité</strong> (registration, exams, grades), not live classroom attendance. FST Marrakech therefore has a genuine gap at the classroom layer, but any integration with Apogée must be planned as a controlled export (CSV/Excel) rather than an assumed API.</p>
+<h2 id="gap-analysis-against-the-cahier-des-charges">Gap analysis against the Cahier des Charges</h2>
+<table>
+<thead>
+<tr>
+<th>Requirement</th>
+<th>Moodle</th>
+<th>Gibbon</th>
+<th>OpenEduCat</th>
+<th>Classe365</th>
+<th>Massar/Apogée</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Session with start + duration, or open until stopped</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Timestamp-driven late calculation</td>
+<td>No</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Face scan proposes matches, teacher validates</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Voice roll call with FR/AR roster matching</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Student complaint → notification → review → correction</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Consent-aware biometric storage (embeddings only)</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>N/A</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>Mobile-first teacher workflow</td>
+<td>Partial</td>
+<td>Partial</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+<p>The differentiator is not the attendance table. It is the <strong>human-in-the-loop workflow</strong> and the <strong>privacy-aware biometric design</strong>.</p>
+<h2 id="recommendation">Recommendation</h2>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Choice</th>
+<th>Rationale</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auth and app data</td>
+<td><strong>Firebase Authentication + Cloud Firestore</strong></td>
+<td>Zero backend CRUD; real-time updates and offline cache; Spark plan covers the demo</td>
+</tr>
+<tr>
+<td>AI API</td>
+<td><strong>Python FastAPI + <code>face_recognition</code></strong></td>
+<td>Reuses the working prototype; a separate service keeps biometric data out of Firestore</td>
+</tr>
+<tr>
+<td>Mobile</td>
+<td><strong>Flutter 3.50.2 / Dart 3.14.2</strong></td>
+<td>Mandatory; strong camera/audio plugins; matches the professor's chapters</td>
+</tr>
+<tr>
+<td>Attendance capture</td>
+<td><strong>Manual first</strong>, QR as a stretch</td>
+<td>Works without biometrics, covers consent refusals, and de-risks the demo</td>
+</tr>
+<tr>
+<td>Face</td>
+<td>Server-side recognition, teacher validated</td>
+<td>See T-1.2; do not claim on-device identity recognition</td>
+</tr>
+<tr>
+<td>Voice</td>
+<td>On-device <code>speech_to_text</code> (French), server <code>faster-whisper</code> optional</td>
+<td>See T-1.3; Darija accuracy is not sufficient for automatic marking</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td><strong>Firestore in-app + FCM</strong>, email deferred</td>
+<td>See T-1.4; the in-app record is the source of truth</td>
+</tr>
+<tr>
+<td>Integration</td>
+<td>CSV/Excel export for Apogée/Massar</td>
+<td>No public API is documented for this use case</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-can-be-reused-from-this-repository">What can be reused from this repository</h2>
+<ul>
+<li><code>face_test/face_recognition_demo.py</code> — working enrollment and recognition prototype (server-side only).</li>
+<li><code>backend/app/models.py</code> — SQLAlchemy schema for users, sessions, presence, complaints, videos, face templates.</li>
+<li><code>docs/cahier_des_charges.md</code> — refined requirements (v1.1).</li>
+<li><code>mobile/mockups/</code> — Figures 5.1–5.5 wireframes.</li>
+<li><code>class_diagram.md</code> — entity model and field names.</li>
+</ul>
+<h2 id="what-must-be-built">What must be built</h2>
+<ul>
+<li>Authentication and role-based access (admin, professor, student).</li>
+<li>Class/roster management and session lifecycle.</li>
+<li>Manual and QR pointage with late calculation.</li>
+<li>Optional face enrollment and classroom scan, with teacher validation.</li>
+<li>Optional voice roll call, with teacher validation.</li>
+<li>Complaint workflow and attendance correction.</li>
+<li>Statistics and PDF/CSV reports.</li>
+<li>Consent, retention, and audit features required by Law 09-08/CNDP.</li>
+</ul>
+<h2 id="sources">Sources</h2>
+<ul>
+<li>[S1] Moodle Attendance repository — https://github.com/danmarsden/moodle-mod_attendance</li>
+<li>[S2] Moodle Attendance README (supported Moodle branches, purpose) — https://raw.githubusercontent.com/danmarsden/moodle-mod_attendance/master/README.md</li>
+<li>[S3] Gibbon attendance features — https://gibbonedu.org/features/people/attendance/</li>
+<li>[S4] Gibbon core repository — https://github.com/GibbonEdu/core</li>
+<li>[S5] OpenEduCat repository — https://github.com/OpenEduCat/openeducat_erp</li>
+<li>[S6] OpenEduCat license — https://github.com/OpenEduCat/openeducat_erp/blob/master/LICENSE</li>
+<li>[S7] Classe365 pricing page (Core plan, active-student bands) — https://www.classe365.com/pricing</li>
+<li>[S8] MyClassCampus — https://www.myclasscampus.com/</li>
+<li>[S9] Massar authentication portal — https://massar.men.gov.ma/</li>
+<li>[S10] Massar services portal — https://massarservice.men.gov.ma/</li>
+<li>[S11] Moutamadris student space (absences, grades, timetable) — https://e-service.ma/services/moutamadris/</li>
+<li>[S12] AMUE — Apogée product page — https://www.amue.fr/offre-de-solutions-et-services/solutions-et-services/logiciels-si/apogee</li>
+<li>[S13] Apogée (logiciel), Wikipédia (deployment in 12 of 14 Moroccan universities, proprietary licence) — https://fr.wikipedia.org/wiki/Apog%C3%A9e_(logiciel)</li>
+</ul>
+<hr>
+<p><em>Prepared for Phase 1, Task T-1.1. All URLs verified on 5 December 2026. GitHub star counts and vendor prices are point-in-time values.</em></p>
+</main>
+
+<footer>
+  <p>Smart Absence Management Project &middot; Updated 5 December 2026</p>
+</footer>
+</div>
+</body>
+</html>

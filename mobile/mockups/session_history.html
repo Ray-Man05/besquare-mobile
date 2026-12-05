@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette 5.4 — Historique des Sessions</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:var(--tint);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+  .phone{width:360px;height:640px;background:#fff;border:8px solid #333;border-radius:30px;overflow:hidden}
+  .header{background:var(--navy);color:#fff;padding:16px}
+  .badge{font-size:10px;background:var(--gold);color:#332000;padding:2px 8px;border-radius:12px;display:inline-block;margin-bottom:8px}
+  .title{font-size:18px;font-weight:bold;margin:0}
+  .sub{font-size:12px;opacity:.9;margin:0}
+  .content{padding:16px;overflow-y:auto}
+  .session-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+  .session-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+  .session-title{font-weight:600;color:var(--navy)}
+  .session-date{font-size:11px;color:var(--ink-soft)}
+  .session-stats{display:flex;gap:12px;margin-top:8px}
+  .stat{flex:1;font-size:11px}
+  .stat .num{font-weight:bold;color:var(--navy);display:block}
+  .stat .lbl{font-size:10px;color:var(--ink-soft)}
+  .participation{font-size:12px;font-weight:600;margin-top:4px}
+  .footer{padding:12px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="header">
+    <div class="badge">FIGURE 5.4</div>
+    <div class="title">Mes Sessions</div>
+    <div class="sub">Professeur — Mathématiques L3</div>
+  </div>
+  <div class="content">
+    <div class="session-card">
+      <div class="session-header">
+        <div class="session-title">Séance du 02 déc. 2026</div>
+        <div class="session-date">14:00 — 15:30</div>
+      </div>
+      <div class="session-stats">
+        <div class="stat"><span class="num">42</span><span class="lbl">présents</span></div>
+        <div class="stat"><span class="num">8</span><span class="lbl">absents</span></div>
+      </div>
+      <div class="participation">Taux de participation : 84%</div>
+    </div>
+    <div class="session-card">
+      <div class="session-header">
+        <div class="session-title">Séance du 29 nov. 2026</div>
+        <div class="session-date">10:00 — 11:30</div>
+      </div>
+      <div class="session-stats">
+        <div class="stat"><span class="num">38</span><span class="lbl">présents</span></div>
+        <div class="stat"><span class="num">12</span><span class="lbl">absents</span></div>
+      </div>
+      <div class="participation">Taux de participation : 76%</div>
+    </div>
+    <div class="session-card">
+      <div class="session-header">
+        <div class="session-title">Séance du 26 nov. 2026</div>
+        <div class="session-date">14:00 — 15:30</div>
+      </div>
+      <div class="session-stats">
+        <div class="stat"><span class="num">40</span><span class="lbl">présents</span></div>
+        <div class="stat"><span class="num">10</span><span class="lbl">absents</span></div>
+      </div>
+      <div class="participation">Taux de participation : 80%</div>
+    </div>
+  </div>
+  <div class="footer">SmartAbsence · FST Marrakech</div>
+</div>
+</body>
+</html>

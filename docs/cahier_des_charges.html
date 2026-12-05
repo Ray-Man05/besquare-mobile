@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cahier des Charges — Système Intelligent de Gestion des Absences</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa;--radius:6px;--sage:#5b7f5a;--clay:#a45a3f}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:#e9edf2;color:var(--ink);font-family:"Source Serif 4",Charter,Georgia,serif;font-size:10.5pt;line-height:1.56;hyphens:none;overflow-wrap:anywhere}
+  .sheet{max-width:900px;margin:28px auto;background:#fff;box-shadow:0 1px 2px rgba(10,30,60,.08),0 18px 48px rgba(10,30,60,.14);padding:0}
+  header{padding:16px 24px;border-bottom:1px solid var(--line);background:var(--navy);color:#fff}
+  header h1{margin:0;font-size:20pt;letter-spacing:-.01em}
+  header p{margin:4px 0 0;opacity:.9;font-size:9pt}
+  header .badge{display:inline-block;margin-top:7px;padding:2px 8px;border:1px solid rgba(255,255,255,.45);border-radius:999px;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:7.6pt;letter-spacing:.06em;text-transform:uppercase}
+  nav{padding:10px 24px;border-bottom:1px solid var(--line);background:var(--tint);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  nav a{color:var(--navy);text-decoration:none;margin-right:16px}
+  nav a:hover{color:var(--gold)}
+  main{padding:20px 24px}
+  h2{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:14pt;color:var(--navy);margin:22px 0 8px;border-bottom:2px solid var(--gold);padding-bottom:4px}
+  h3{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:11pt;color:var(--navy);margin:16px 0 6px}
+  h4{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:10pt;color:var(--ink);margin:12px 0 4px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  a{color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(0,41,82,.25)}
+  a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+  code{font-family:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:8.6pt;background:#eef2f7;color:var(--navy);padding:.12em .34em;border-radius:4px}
+  pre{background:#f7f9fb;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0;overflow-x:auto}
+  pre code{background:none;color:inherit;padding:0}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;margin:10px 0}
+  th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:6px 8px}
+  td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fb}
+  td,th{overflow-wrap:break-word;word-break:normal}
+  blockquote{margin:10px 0;padding:8px 14px;border-left:4px solid var(--gold);background:#f8f7f3;color:var(--ink-soft)}
+  .card{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:var(--radius);background:var(--tint);padding:10px 14px;margin:12px 0}
+  .card h3{margin-top:0}
+  .meta{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8pt;color:var(--ink-soft);margin:8px 0}
+  footer{padding:16px 24px;border-top:1px solid var(--line);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.2pt;color:var(--ink-soft);text-align:center}
+  @media print{body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none}nav{display:none}a{color:var(--ink);border-bottom:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <h1>Cahier des Charges — Système Intelligent de Gestion des Absences</h1>
+  <p>Université Cadi Ayyad — Faculté des Sciences et Techniques de Marrakech &amp;middot; Année universitaire 2026–2027 &amp;middot; Version 1.2 — 5 décembre 2026<span class="badge">Version 1.2 — 5 décembre 2026</span></p>
+</header>
+
+<nav>
+  <a href="#1-presentation-du-projet">1. Présentation du projet</a>
+  <a href="#2-fonctionnalites-principales">2. Fonctionnalités principales</a>
+  <a href="#3-fonctionnalites-intelligentes-et-automatisation">3. Fonctionnalités intelligentes et automatisation</a>
+  <a href="#4-recherche-et-etude-de-faisabilite">4. Recherche et étude de faisabilité</a>
+  <a href="#5-maquettes-et-diagrammes">5. Maquettes et Diagrammes</a>
+  <a href="#6-organisation-de-lequipe-et-repartition-des-modules">6. Organisation de l'équipe et répartition des modules</a>
+  <a href="#7-planning-de-developpement-impose">7. Planning de développement (imposé)</a>
+  <a href="#8-stack-technique-mise-a-jour-du-5-decembre-2026">8. Stack technique (mise à jour du 5 décembre 2026)</a>
+  <a href="#9-livrables">9. Livrables</a>
+  <a href="#10-perimetre-de-la-demonstration-et-elements-differes">10. Périmètre de la démonstration et éléments différés</a>
+</nav>
+
+<main>
+<h1 id="cahier-des-charges-systeme-intelligent-de-gestion-des-absences">Cahier des Charges — Système Intelligent de Gestion des Absences</h1>
+<p><strong>Université Cadi Ayyad — Faculté des Sciences et Techniques de Marrakech</strong><br>
+<strong>Année universitaire 2026–2027</strong><br>
+<strong>Version 1.2 — 5 décembre 2026</strong><br>
+<strong>Équipe:</strong> ELOUZI Salmane, HACH Mohamed Aniss, IDRISSI LABKHATI Walid, JAOUHARI Rayane, LUWI Mafuleti</p>
+<blockquote>
+<p><strong>Mise à jour majeure (5 décembre 2026).</strong> La partie mobile est développée obligatoirement avec <strong>Flutter et Dart</strong>. Les données applicatives passent par <strong>Firebase (Authentication + Cloud Firestore)</strong> et un <strong>service API d'intelligence artificielle</strong> (FastAPI). Le planning est aligné sur les quatre semaines fixées par le professeur : 7, 14, 21 et 28 décembre 2026.</p>
+</blockquote>
+<hr>
+<h2 id="1-presentation-du-projet">1. Présentation du projet</h2>
+<p>Le Système Intelligent de Gestion des Absences est une application destinée à la gestion de la présence et de l'absence des étudiants. Elle repose sur trois principaux types d'utilisateurs :</p>
+<ul>
+<li><strong>Administrateur</strong> : Gère les comptes utilisateurs, les rôles, les classes ainsi que l'administration générale de la plateforme.</li>
+<li><strong>Enseignant</strong> : Gère les classes, effectue les appels, enregistre les absences et traite les réclamations des étudiants.</li>
+<li><strong>Étudiant</strong> : Consulte son historique de présence, reçoit des notifications en cas d'absence et soumet des réclamations lorsqu'il est incorrectement marqué absent.</li>
+</ul>
+<h3 id="11-objectif-principal">1.1 Objectif principal</h3>
+<p>L'objectif principal est de développer un système classique de gestion des absences, enrichi par des fonctionnalités intelligentes permettant d'automatiser et de simplifier le processus de pointage.</p>
+<h3 id="12-contrainte-imposee-le-5-decembre-2026">1.2 Contrainte imposée le 5 décembre 2026</h3>
+<p>Le professeur a imposé le cadre suivant pour la partie mobile et le planning de fin de semestre :</p>
+<ul>
+<li><strong>Framework : Flutter</strong> ; <strong>langage : Dart</strong> (les deux chapitres fournis, <code>docs/chapitre_Dart.pdf</code> et <code>docs/chapitre_Flutter.pdf</code>, servent de référence).</li>
+<li><strong>Base de données : Firebase</strong> (Authentication et Cloud Firestore) <strong>et API</strong> pour le module d'intelligence artificielle.</li>
+<li><strong>Quatre semaines de travail</strong> avant la démonstration finale.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Semaine</th>
+<th>Date</th>
+<th>Consigne du professeur</th>
+<th>Livrable attendu</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>7 décembre</td>
+<td>Conception et réalisation des maquettes avec Flutter</td>
+<td>Application Flutter avec les cinq écrans, la navigation et le thème</td>
+</tr>
+<tr>
+<td>2</td>
+<td>14 décembre</td>
+<td>Intégration des bases de données (Firebase et API) et du module d'IA</td>
+<td>Authentification Firebase, Firestore, séances, pointage, réclamations, service IA</td>
+</tr>
+<tr>
+<td>3</td>
+<td>21 décembre</td>
+<td>Finalisation et test des différentes fonctionnalités</td>
+<td>Parcours complet testé, APK, rapport Dart/Flutter</td>
+</tr>
+<tr>
+<td>4</td>
+<td>28 décembre</td>
+<td>Présentation et démonstration des projets</td>
+<td>Démonstration live et support de présentation</td>
+</tr>
+</tbody>
+</table>
+<p>Cette contrainte remplace le planning initial de 9–10 semaines. Le périmètre de la démonstration est réduit en conséquence (voir §10).</p>
+<hr>
+<h2 id="2-fonctionnalites-principales">2. Fonctionnalités principales</h2>
+<h3 id="21-administrateur">2.1 Administrateur</h3>
+<ul>
+<li>Créer, modifier et supprimer des comptes.</li>
+<li>Gérer les étudiants, les enseignants et les classes.</li>
+<li>Attribuer les rôles et les autorisations.</li>
+</ul>
+<h3 id="22-enseignant">2.2 Enseignant</h3>
+<ul>
+<li>Consulter les classes qui lui sont affectées et leurs listes d'étudiants.</li>
+<li>Créer des séances de présence.</li>
+<li>Marquer manuellement les étudiants comme présents, absents ou en retard.</li>
+<li>Modifier les enregistrements de présence.</li>
+<li>Consulter et traiter les réclamations des étudiants.</li>
+<li>Consulter l'historique des présences et les statistiques.</li>
+</ul>
+<h3 id="23-etudiant">2.3 Étudiant</h3>
+<ul>
+<li>Consulter son historique personnel de présence.</li>
+<li>Recevoir des notifications lorsqu'il est marqué absent.</li>
+<li>Soumettre des réclamations concernant ses absences.</li>
+<li>Suivre l'état de ses réclamations et les décisions prises.</li>
+</ul>
+<h3 id="24-gestion-des-reclamations">2.4 Gestion des réclamations</h3>
+<p>Le traitement des réclamations suit les étapes suivantes :</p>
+<ol>
+<li>L'enseignant marque un étudiant comme absent.</li>
+<li>L'étudiant reçoit une notification.</li>
+<li>L'étudiant soumet une réclamation en expliquant sa situation.</li>
+<li>L'enseignant examine la réclamation et l'accepte ou la rejette.</li>
+<li>L'enregistrement de présence est corrigé si la réclamation est acceptée.</li>
+</ol>
+<h3 id="25-gestion-des-seances-de-presence">2.5 Gestion des séances de présence</h3>
+<p>La gestion des présences repose sur la création de séances.</p>
+<ul>
+<li>L'enseignant crée une séance à l'aide d'un formulaire contenant l'heure de début et la durée.</li>
+<li>Une séance peut également rester ouverte jusqu'à ce que l'enseignant décide de l'arrêter manuellement, avec une durée maximale prédéfinie.</li>
+<li>Chaque enregistrement de présence est associé à un horodatage.</li>
+<li>Ces horodatages permettent notamment de détecter et de gérer les retards.</li>
+<li>L'enseignant peut consulter les profils des étudiants ainsi que les statistiques de présence.</li>
+</ul>
+<hr>
+<h2 id="3-fonctionnalites-intelligentes-et-automatisation">3. Fonctionnalités intelligentes et automatisation</h2>
+<p>Deux méthodes sont considérées pour n'en garder que la plus applicable :</p>
+<h3 id="31-reconnaissance-faciale-camera">3.1 Reconnaissance faciale (Caméra)</h3>
+<p>La reconnaissance faciale permet d'identifier plusieurs étudiants simultanément.</p>
+<ol>
+<li>Les étudiants enregistrent plusieurs photographies de leur visage lors de la création de leur compte.</li>
+<li>L'enseignant active la caméra pour scanner la salle de classe.</li>
+<li>Le système détecte les visages et les compare aux données faciales des étudiants enregistrés.</li>
+<li>Les étudiants identifiés sont proposés comme présents.</li>
+<li>L'enseignant vérifie et valide les résultats.</li>
+</ol>
+<p><strong>Contraintes :</strong> Pas de stockage des photos brutes. Les empreintes (embeddings) sont stockées avec le consentement de l'étudiant. L'étudiant peut refuser la reconnaissance faciale et utiliser le pointage manuel ou QR. Chaque proposition du modèle doit être <strong>confirmée par l'enseignant</strong> avant l'écriture de la présence (<code>checked_by_human = true</code>).</p>
+<h3 id="32-reconnaissance-vocale-microphone">3.2 Reconnaissance vocale (Microphone)</h3>
+<p>La reconnaissance vocale constitue une méthode alternative pour s'assurer de la présence effective d'un étudiant.</p>
+<ol>
+<li>L'enseignant active le mode microphone.</li>
+<li>Le système appelle les étudiants par leurs noms complets.</li>
+<li>La technologie de reconnaissance vocale convertit les réponses en texte (par exemple : « Présent »).</li>
+<li>Les réponses sont associées aux étudiants correspondants dans la base de données.</li>
+<li>La présence est enregistrée après validation par l'enseignant.</li>
+</ol>
+<p><strong>Contraintes :</strong> Pas de stockage de l'audio brut après transcription. Le système propose, l'enseignant dispose.</p>
+<h3 id="33-autres-fonctionnalites-proposees">3.3 Autres fonctionnalités proposées</h3>
+<ul>
+<li><strong>Code QR</strong> : Les étudiants scannent un code QR propre à chaque séance pour enregistrer leur présence.</li>
+<li><strong>Statistiques</strong> : Calcul des taux d'absence, suivi des tendances de présence et génération de rapports individuels.</li>
+<li><strong>Détection d'anomalies</strong> : Identification des absences fréquentes et des retards répétés.</li>
+<li><strong>Rapports PDF</strong> : Génération automatique de rapports de présence.</li>
+</ul>
+<hr>
+<h2 id="4-recherche-et-etude-de-faisabilite">4. Recherche et étude de faisabilité</h2>
+<h3 id="41-axes-de-recherche">4.1 Axes de recherche</h3>
+<ul>
+<li>Les systèmes existants de gestion des absences.</li>
+<li>Les bibliothèques et API de détection et de reconnaissance faciale.</li>
+<li>Les technologies de reconnaissance vocale et de conversion de la parole en texte.</li>
+<li>Les bibliothèques et services de notification disponibles.</li>
+</ul>
+<h3 id="42-etude-de-la-faisabilite">4.2 Étude de la faisabilité</h3>
+<p>Cette recherche a pour but de déterminer :</p>
+<ul>
+<li>Les solutions déjà disponibles.</li>
+<li>Les technologies pouvant être réutilisées.</li>
+<li>Les fonctionnalités réalisables dans les délais prévus pour le projet.</li>
+<li>Les contraintes et les limites techniques de chaque fonctionnalité proposée.</li>
+</ul>
+<p><strong>Résultat :</strong> Toutes les fonctionnalités du MVP sont réalisables. Voir <code>docs/research/feasibility.html</code>.</p>
+<h3 id="43-confidentialite-et-protection-des-donnees">4.3 Confidentialité et protection des données</h3>
+<p>Une attention particulière doit être accordée à la confidentialité des données et au consentement des utilisateurs, notamment lors de la collecte et du traitement des données biométriques telles que les photographies faciales et les enregistrements vocaux.</p>
+<ul>
+<li>Les empreintes faciales (embeddings) sont stockées, pas les photos brutes.</li>
+<li>Les embeddings sont conservés dans le service IA (SQLite), jamais exposés au client Flutter ni stockés dans Firestore.</li>
+<li>L'audio est supprimé après transcription.</li>
+<li>Le consentement est spécifique et révocable.</li>
+<li>Un étudiant peut refuser la reconnaissance faciale et/ou vocale.</li>
+<li>Aucune présence n'est écrite à partir d'une sortie de modèle seule ; l'enseignant valide.</li>
+<li>Le traitement respecte la loi 09-08 et la délibération CNDP n° 478-2013 : la biométrie est optionnelle, proportionnée et documentée.</li>
+</ul>
+<hr>
+<h2 id="5-maquettes-et-diagrammes">5. Maquettes et Diagrammes</h2>
+<h3 id="51-maquettes">5.1 Maquettes</h3>
+<p>Les maquettes HTML de <code>mobile/mockups/</code> restent la référence visuelle :</p>
+<ul>
+<li>Figure 5.1 — Page de login</li>
+<li>Figure 5.2 — Dashboard enseignant avec deux listes (présents / absents)</li>
+<li>Figure 5.3 — Détails d'un étudiant avec statistiques de taux d'absence</li>
+<li>Figure 5.4 — Historique des sessions d'un professeur</li>
+<li>Figure 5.5 — Détails d'une session avec taux de participation et liste des présents</li>
+</ul>
+<p>Leur <strong>réalisation en Flutter</strong> est le livrable de la semaine du 7 décembre. Le projet Flutter est créé dans <code>mobile/app/</code> ; les maquettes HTML ne sont pas supprimées, elles servent de comparaison visuelle et de figures pour le rapport.</p>
+<h3 id="52-diagrammes">5.2 Diagrammes</h3>
+<h4 id="521-diagramme-de-classes">5.2.1 Diagramme de classes</h4>
+<p>Voir <code>class_diagram.md</code> pour le modèle conceptuel et <code>docs/firestore_schema.md</code> pour la persistance réelle.</p>
+<p>Classes : User (mère), Administrateur, Professeur, Étudiant, Vidéo, Réclamation, Séance, Présence, Notification, FaceTemplate.</p>
+<p><strong>Persistance Firestore :</strong> collections <code>users</code>, <code>classes</code>, <code>sessions</code>, <code>attendance</code>, <code>complaints</code>, <code>notifications</code>. Les embeddings faciaux ne sont pas dans Firestore : ils restent dans la base SQLite du service IA. <code>backend/app/models.py</code> est conservé comme référence SQL historique et comme support du diagramme, mais n'est plus le schéma d'exécution.</p>
+<h4 id="522-diagramme-de-cas-dutilisation">5.2.2 Diagramme de cas d'utilisation</h4>
+<p>Voir <code>mobile/mockups/</code> pour le diagramme des cas d'utilisation.</p>
+<hr>
+<h2 id="6-organisation-de-lequipe-et-repartition-des-modules">6. Organisation de l'équipe et répartition des modules</h2>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Responsabilités</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Application mobile Flutter</td>
+<td>Écrans, navigation, thème navy/gold, intégration Firebase et API IA.</td>
+</tr>
+<tr>
+<td>Authentification et utilisateurs</td>
+<td>Gestion des comptes Firebase, des rôles et des autorisations Firestore.</td>
+</tr>
+<tr>
+<td>Gestion académique</td>
+<td>Gestion des étudiants, des enseignants et des classes.</td>
+</tr>
+<tr>
+<td>Gestion des présences</td>
+<td>Gestion des séances, pointage manuel et enregistrement des absences.</td>
+</tr>
+<tr>
+<td>Réclamations et notifications</td>
+<td>Gestion des réclamations et notifications in-app (Firestore, FCM optionnel).</td>
+</tr>
+<tr>
+<td>Reconnaissance vocale et faciale</td>
+<td>Caméra Flutter, service FastAPI, détection faciale, embeddings, microphone et conversion de la parole en texte.</td>
+</tr>
+<tr>
+<td>Statistiques et rapports</td>
+<td>Analyse des données et exportation CSV (PDF différé).</td>
+</tr>
+<tr>
+<td>Intégration et tests</td>
+<td>Intégration des différents modules et réalisation des tests.</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="7-planning-de-developpement-impose">7. Planning de développement (imposé)</h2>
+<p>Le professeur a fixé quatre jalons hebdomadaires. Le travail est organisé en <strong>sprints verticaux Flutter</strong> : chaque semaine produit quelque chose qui se lance et se démontre.</p>
+<table>
+<thead>
+<tr>
+<th>Semaine</th>
+<th>Dates</th>
+<th>Objectif</th>
+<th>Livrable vérifiable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>7–13 déc.</td>
+<td>Maquettes Flutter</td>
+<td>Projet Flutter <code>mobile/app/</code>, thème navy/gold, cinq écrans, navigation, données fictives. L'application tourne sur le téléphone Android.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>14–20 déc.</td>
+<td>Firebase + API + IA</td>
+<td>Auth Firebase, Firestore (classes, séances, présences, réclamations, notifications), service FastAPI (enrôlement + scan facial), STT vocal, validation enseignant.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>21–27 déc.</td>
+<td>Finalisation et tests</td>
+<td>Parcours complet testé, données de démonstration, APK release, chapitres Dart/Flutter du rapport, script de démo.</td>
+</tr>
+<tr>
+<td>4</td>
+<td>28 déc.</td>
+<td>Présentation</td>
+<td>Démonstration live et support de présentation.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="71-correspondance-avec-les-phases-du-cahier-initial">7.1 Correspondance avec les phases du cahier initial</h3>
+<table>
+<thead>
+<tr>
+<th>Phase initiale</th>
+<th>Contenu conservé</th>
+<th>Semaine(s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Phase 1 — Recherche et préparation</td>
+<td>Recherche, cahier des charges, maquettes, schéma</td>
+<td>Fait (documents) ; portage Flutter en semaine 1</td>
+</tr>
+<tr>
+<td>Phase 2 — Fonctionnalités de base</td>
+<td>Auth, classes, séances, pointage manuel</td>
+<td>Semaine 2</td>
+</tr>
+<tr>
+<td>Phase 3 — Fonctionnalités intelligentes</td>
+<td>Reconnaissance faciale et vocale, réclamations, statistiques</td>
+<td>Semaine 2 (IA) et semaine 3 (finition)</td>
+</tr>
+<tr>
+<td>Phase 4 — Intégration et tests</td>
+<td>Parcours complet, APK, tests, démo</td>
+<td>Semaines 3 et 4</td>
+</tr>
+</tbody>
+</table>
+<h3 id="72-regle-de-priorite">7.2 Règle de priorité</h3>
+<p>En cas de retard, l'ordre de sacrifice est : PDF → e-mail → détection d'anomalies → QR → push FCM. Le <strong>parcours d'or</strong> ne doit jamais être sacrifié : connexion → séance → pointage manuel/visuel → validation → réclamation → correction.</p>
+<hr>
+<h2 id="8-stack-technique-mise-a-jour-du-5-decembre-2026">8. Stack technique (mise à jour du 5 décembre 2026)</h2>
+<table>
+<thead>
+<tr>
+<th>Composant</th>
+<th>Choix</th>
+<th>Justification</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mobile</td>
+<td><strong>Flutter 3.50.2 / Dart 3.14.2</strong></td>
+<td>Obligatoire ; un seul code Android/iOS ; chapitres fournis par le professeur</td>
+</tr>
+<tr>
+<td>Authentification</td>
+<td><strong>Firebase Authentication</strong> (e-mail/mot de passe)</td>
+<td>Intégration Flutter directe ; pas de backend d'authentification à écrire</td>
+</tr>
+<tr>
+<td>Base de données applicative</td>
+<td><strong>Cloud Firestore</strong></td>
+<td>Temps réel, cache hors-ligne, règles de sécurité ; plan Spark gratuit suffisant pour la démo</td>
+</tr>
+<tr>
+<td>Service IA</td>
+<td><strong>FastAPI + <code>face_recognition</code></strong></td>
+<td>Réutilise le prototype <code>face_test/</code> ; API HTTP simple appelée par Flutter</td>
+</tr>
+<tr>
+<td>Embeddings faciaux</td>
+<td><strong>SQLite côté service IA</strong></td>
+<td>Séparation des données biométriques ; jamais exposés au client</td>
+</tr>
+<tr>
+<td>Reconnaissance vocale</td>
+<td><strong><code>speech_to_text</code> sur l'appareil</strong> (français), <code>faster-whisper</code> serveur en option</td>
+<td>Pas d'audio brut conservé ; latence faible ; solution de repli manuelle</td>
+</tr>
+<tr>
+<td>Notifications</td>
+<td><strong>Firestore in-app + FCM</strong> (optionnel)</td>
+<td>La notification in-app est la source de vérité ; l'e-mail est différé</td>
+</tr>
+<tr>
+<td>Rapports</td>
+<td>CSV (PDF différé)</td>
+<td>Le CSV couvre le besoin de démonstration sans dépendance lourde</td>
+</tr>
+<tr>
+<td>Ancien backend SQL</td>
+<td><code>backend/app/models.py</code> conservé comme référence</td>
+<td>Documentation du modèle conceptuel ; non utilisé à l'exécution</td>
+</tr>
+</tbody>
+</table>
+<h3 id="81-contraintes-firebase-verifiees-plan-spark-5-decembre-2026">8.1 Contraintes Firebase vérifiées (plan Spark, 5 décembre 2026)</h3>
+<ul>
+<li>Firestore : 1 GiB stocké, 50 000 lectures/jour, 20 000 écritures/jour, 20 000 suppressions/jour.</li>
+<li>Authentication : services e-mail/mot de passe sans coût dans le plan Spark ; l'authentification par téléphone (SMS) est facturée et n'est pas utilisée.</li>
+<li>FCM : sans coût.</li>
+<li>Cloud Storage : non utilisé pour les visages ou l'audio bruts.</li>
+</ul>
+<p>Sources : <a href="https://firebase.google.com/pricing">Firebase pricing</a> ; <a href="https://storage.googleapis.com/flutter_infra_release/releases/releases_linux.json">Flutter releases</a>.</p>
+<hr>
+<h2 id="9-livrables">9. Livrables</h2>
+<ul>
+<li>Spécification technique (ce document, v1.2)</li>
+<li>Maquettes HTML (référence) et application Flutter (<code>mobile/app/</code>)</li>
+<li>Schéma Firestore (<code>docs/firestore_schema.md</code>) et modèle conceptuel (<code>class_diagram.md</code>)</li>
+<li>Code source Flutter/Dart + service IA FastAPI</li>
+<li>APK de démonstration</li>
+<li>Chapitres Dart et Flutter du rapport, basés sur les PDF du professeur</li>
+<li>Rapport d'évaluation et de tests</li>
+<li>Script et support de démonstration</li>
+</ul>
+<h2 id="10-perimetre-de-la-demonstration-et-elements-differes">10. Périmètre de la démonstration et éléments différés</h2>
+<p>Le mini-projet doit être démontrable en trois semaines de développement. Le <strong>parcours d'or</strong> est prioritaire :</p>
+<ol>
+<li>Connexion enseignant.</li>
+<li>Création d'une séance et chargement de la liste.</li>
+<li>Pointage manuel, puis proposition par reconnaissance faciale.</li>
+<li>Validation par l'enseignant.</li>
+<li>Connexion étudiant, consultation de l'absence, dépôt d'une réclamation.</li>
+<li>Traitement par l'enseignant et correction de la présence.</li>
+</ol>
+<p>Sont <strong>différés</strong> si le temps manque : rapports PDF, notifications e-mail, détection d'anomalies, QR code, notifications push FCM, reconnaissance faciale 100 % sur l'appareil, intégration Apogée/Massar. Ces éléments restent documentés comme évolutions possibles ; ils ne bloquent pas la démonstration.</p>
+<hr>
+<p><em>Document mis à jour le 5 décembre 2026. Basé sur le Cahier de Charges original, la recherche de faisabilité (<code>docs/research/</code>) et la consigne du professeur du 5 décembre 2026.</em></p>
+</main>
+
+<footer>
+  <p>Smart Absence Management Project &middot; Updated 5 December 2026</p>
+</footer>
+</div>
+</body>
+</html>

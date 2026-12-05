@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Research: Notification Services</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa;--radius:6px;--sage:#5b7f5a;--clay:#a45a3f}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:#e9edf2;color:var(--ink);font-family:"Source Serif 4",Charter,Georgia,serif;font-size:10.5pt;line-height:1.56;hyphens:none;overflow-wrap:anywhere}
+  .sheet{max-width:900px;margin:28px auto;background:#fff;box-shadow:0 1px 2px rgba(10,30,60,.08),0 18px 48px rgba(10,30,60,.14);padding:0}
+  header{padding:16px 24px;border-bottom:1px solid var(--line);background:var(--navy);color:#fff}
+  header h1{margin:0;font-size:20pt;letter-spacing:-.01em}
+  header p{margin:4px 0 0;opacity:.9;font-size:9pt}
+  header .badge{display:inline-block;margin-top:7px;padding:2px 8px;border:1px solid rgba(255,255,255,.45);border-radius:999px;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:7.6pt;letter-spacing:.06em;text-transform:uppercase}
+  nav{padding:10px 24px;border-bottom:1px solid var(--line);background:var(--tint);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft)}
+  nav a{color:var(--navy);text-decoration:none;margin-right:16px}
+  nav a:hover{color:var(--gold)}
+  main{padding:20px 24px}
+  h2{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:14pt;color:var(--navy);margin:22px 0 8px;border-bottom:2px solid var(--gold);padding-bottom:4px}
+  h3{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:11pt;color:var(--navy);margin:16px 0 6px}
+  h4{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:10pt;color:var(--ink);margin:12px 0 4px}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  a{color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(0,41,82,.25)}
+  a:hover{color:var(--gold);border-bottom-color:var(--gold)}
+  code{font-family:"Geist Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;font-size:8.6pt;background:#eef2f7;color:var(--navy);padding:.12em .34em;border-radius:4px}
+  pre{background:#f7f9fb;border:1px solid var(--line);border-radius:var(--radius);padding:10px 14px;margin:10px 0;overflow-x:auto}
+  pre code{background:none;color:inherit;padding:0}
+  table{border-collapse:collapse;width:100%;table-layout:fixed;font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.4pt;margin:10px 0}
+  th{background:var(--navy);color:#fff;font-weight:600;text-align:left;padding:6px 8px}
+  td{border-top:1px solid var(--line);padding:6px 8px;vertical-align:top}
+  tr:nth-child(even) td{background:#f7f9fb}
+  td,th{overflow-wrap:break-word;word-break:normal}
+  blockquote{margin:10px 0;padding:8px 14px;border-left:4px solid var(--gold);background:#f8f7f3;color:var(--ink-soft)}
+  .card{border:1px solid var(--line);border-left:4px solid var(--navy);border-radius:var(--radius);background:var(--tint);padding:10px 14px;margin:12px 0}
+  .card h3{margin-top:0}
+  .meta{font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8pt;color:var(--ink-soft);margin:8px 0}
+  footer{padding:16px 24px;border-top:1px solid var(--line);font-family:"Geist","Segoe UI",system-ui,sans-serif;font-size:8.2pt;color:var(--ink-soft);text-align:center}
+  @media print{body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none}nav{display:none}a{color:var(--ink);border-bottom:none}}
+</style>
+</head>
+<body>
+<div class="sheet">
+<header>
+  <h1>Research: Notification Services</h1>
+  <p>Phase 1 — Research and preparation &amp;middot; Task T-1.4 &amp;middot; Smart Absence Management, FST Marrakech<span class="badge">Verified 5 December 2026</span></p>
+</header>
+
+<nav>
+  <a href="#use-cases">Use cases</a>
+  <a href="#service-comparison">Service comparison</a>
+  <a href="#recommendation">Recommendation</a>
+  <a href="#integration-with-the-complaints-workflow">Integration with the complaints workflow</a>
+  <a href="#privacy-and-compliance">Privacy and compliance</a>
+  <a href="#sources">Sources</a>
+</nav>
+
+<main>
+<h1 id="research-notification-services">Research: Notification Services</h1>
+<p><strong>Date:</strong> 5 December 2026<br>
+<strong>Phase:</strong> 1 — Research and preparation (Cahier des Charges §4.1, §7.1)<br>
+<strong>Task:</strong> T-1.4 — Evaluate email and push notification services<br>
+<strong>Verification:</strong> Vendor pricing and documentation consulted on 5 December 2026.</p>
+<h2 id="use-cases">Use cases</h2>
+<p>The Cahier des Charges complaint workflow (§2.4) needs notifications at four points:</p>
+<ol>
+<li>Teacher marks a student absent → student is notified.</li>
+<li>Student submits a complaint → teacher is notified for review.</li>
+<li>Teacher accepts/rejects the complaint → student is notified of the decision.</li>
+<li>Attendance is corrected → student sees the updated record.</li>
+</ol>
+<p>Email is the minimum viable channel because it works for every student and leaves an auditable trace. Push is a convenience layer for students who install the mobile app. <strong>The in-app notification table must be the source of truth</strong>; email and push are delivery channels, not the record.</p>
+<h2 id="service-comparison">Service comparison</h2>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Channel</th>
+<th>Free tier (verified 5 Dec 2026)</th>
+<th>Entry paid tier</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Firebase Cloud Messaging (FCM)</strong></td>
+<td>Push</td>
+<td><strong>No cost</strong></td>
+<td>N/A</td>
+<td>Android/iOS/web; unlimited messages; deep Flutter integration [S1]</td>
+</tr>
+<tr>
+<td><strong>OneSignal</strong></td>
+<td>Push + email</td>
+<td><strong>1,000 MAU</strong>, unlimited mobile push; <strong>10,000 emails/month</strong>; 10,000 web push subscribers [S2]</td>
+<td>Paid tiers above the free MAU/email limits</td>
+<td>Good dashboard and SDK; free cap matters if the faculty exceeds 1,000 monthly active users</td>
+</tr>
+<tr>
+<td><strong>Resend</strong></td>
+<td>Email</td>
+<td><strong>3,000 emails/month</strong>, <strong>100/day</strong>, <strong>3 domains</strong> [S3]</td>
+<td>Paid tiers for higher volume</td>
+<td>Developer-friendly API; good for transactional mail</td>
+</tr>
+<tr>
+<td><strong>Brevo</strong></td>
+<td>Email</td>
+<td><strong>300 emails/day</strong> [S4]</td>
+<td>Paid tiers</td>
+<td>Generous daily free tier; also SMS/CRM</td>
+</tr>
+<tr>
+<td><strong>Mailgun</strong></td>
+<td>Email</td>
+<td><strong>100 emails/day</strong> [S5]</td>
+<td><strong>Basic $15/month for 10,000 emails</strong></td>
+<td>Mature transactional email; useful fallback</td>
+</tr>
+<tr>
+<td><strong>Twilio SendGrid</strong></td>
+<td>Email</td>
+<td><strong>Free trial: 100 emails/day for 60 days</strong> [S6]</td>
+<td><strong>Essentials from $19.95/month</strong></td>
+<td><strong>Correction:</strong> SendGrid no longer has a permanent 100/day free tier; earlier drafts assumed one</td>
+</tr>
+<tr>
+<td><strong>SMTP (Mailpit)</strong></td>
+<td>Email (dev)</td>
+<td>Free, self-hosted</td>
+<td>N/A</td>
+<td>Local inbox for development and tests; not a production sender [S7]</td>
+</tr>
+</tbody>
+</table>
+<h3 id="what-changed-in-this-verification-pass">What changed in this verification pass</h3>
+<p>The previous draft said "SendGrid free 100/day". That is no longer accurate. Twilio SendGrid's pricing page states a <strong>60-day free trial</strong> at 100 emails/day, then paid plans starting at <strong>$19.95/month</strong> [S6]. A student project should not build its notification plan around a permanent SendGrid free tier.</p>
+<h2 id="recommendation">Recommendation</h2>
+<table>
+<thead>
+<tr>
+<th>Priority</th>
+<th>Channel</th>
+<th>Choice</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Primary</td>
+<td>Email</td>
+<td><strong>Resend</strong> (3,000/month) or <strong>Brevo</strong> (300/day)</td>
+<td>Enough for a faculty pilot; simple API; no permanent-free-tier trap</td>
+</tr>
+<tr>
+<td>Development</td>
+<td>Email</td>
+<td><strong>Mailpit</strong> over SMTP</td>
+<td>Captures all mail locally; no accidental sends to students</td>
+</tr>
+<tr>
+<td>Secondary</td>
+<td>Push</td>
+<td><strong>FCM</strong></td>
+<td>Free and unlimited; Flutter support; only if the app needs real-time alerts</td>
+</tr>
+<tr>
+<td>Alternative</td>
+<td>Push/email</td>
+<td><strong>OneSignal</strong></td>
+<td>Easier dashboard, but the 1,000 MAU free cap is a real constraint</td>
+</tr>
+<tr>
+<td>Fallback</td>
+<td>Email</td>
+<td><strong>Mailgun</strong></td>
+<td>100/day free, then $15/month for 10,000</td>
+</tr>
+</tbody>
+</table>
+<h3 id="why-email-first">Why email first</h3>
+<ul>
+<li>Every student has an institutional or personal email; not every student installs the app.</li>
+<li>Complaints and decisions need a durable, checkable trace.</li>
+<li>Email is easy to test and demo; no device tokens or app-store dependencies.</li>
+<li>Push adds Firebase configuration, token lifecycle, and a second delivery path that can fail silently.</li>
+</ul>
+<h2 id="integration-with-the-complaints-workflow">Integration with the complaints workflow</h2>
+<pre><code>1. Teacher closes session / marks student absent
+   → DB: Notification(student_id, type=&quot;absence&quot;, session_id, read=false)
+   → Email: &quot;Absence enregistrée — séance du &lt;date&gt;, &lt;cours&gt;. Consulter / justifier.&quot;
+   → Optional push: same message
+
+2. Student submits a complaint
+   → DB: Notification(teacher_id, type=&quot;complaint&quot;, complaint_id)
+   → Email to teacher: &quot;Nouvelle réclamation de &lt;student&gt; pour la séance &lt;date&gt;.&quot;
+
+3. Teacher reviews and decides
+   → DB: Complaint.status = accepted | rejected
+   → If accepted: Presence.status = corrected; audit row written
+   → Email to student: decision + corrected status
+   → DB: Notification(student_id, type=&quot;decision&quot;, read=false)
+
+4. Student opens the app
+   → GET /notifications?unread=true
+   → mark as read
+</code></pre>
+<h3 id="delivery-rules">Delivery rules</h3>
+<ul>
+<li><strong>Idempotency:</strong> one notification per <code>(event_type, entity_id, recipient_id)</code>; retries must not duplicate emails.</li>
+<li><strong>Queue:</strong> send email/push asynchronously (background worker); never block the attendance request.</li>
+<li><strong>Retries:</strong> exponential backoff; move permanent failures to a dead-letter queue.</li>
+<li><strong>Bounces/complaints:</strong> process provider webhooks; suppress invalid addresses.</li>
+<li><strong>Authentication:</strong> SPF, DKIM, DMARC on the sending domain; use a dedicated subdomain for the project.</li>
+<li><strong>Rate limits:</strong> batch absence emails per session; do not send one email per student per second.</li>
+<li><strong>Quiet hours:</strong> non-urgent reminders should respect reasonable hours; absence/complaint messages are transactional.</li>
+</ul>
+<h2 id="privacy-and-compliance">Privacy and compliance</h2>
+<ul>
+<li>Email addresses are personal data under Law 09-08; collect only what is needed and document the purpose [S8].</li>
+<li><strong>Never put biometric data, face images, voice transcripts, or match scores in an email or push payload.</strong> The notification says an absence/complaint exists; the student authenticates in the app to see details.</li>
+<li>Transactional messages about the student's own attendance are part of the service; marketing or optional reminders need a separate opt-in.</li>
+<li>Provide an opt-out for non-essential email; keep transactional complaint/decision messages available in-app even if email is disabled.</li>
+<li>Retention: keep delivery logs for a short, defined period; do not retain message bodies longer than needed.</li>
+<li>If using a processor (Resend, Brevo, Mailgun, OneSignal, Google), document it in the privacy notice and check its data location/DPA.</li>
+</ul>
+<h2 id="sources">Sources</h2>
+<ul>
+<li>[S1] Firebase pricing (Cloud Messaging no-cost) — https://firebase.google.com/pricing</li>
+<li>[S2] OneSignal pricing — https://onesignal.com/pricing</li>
+<li>[S3] Resend pricing — https://resend.com/pricing</li>
+<li>[S4] Brevo pricing — https://www.brevo.com/pricing/</li>
+<li>[S5] Mailgun pricing — https://www.mailgun.com/pricing/</li>
+<li>[S6] Twilio SendGrid Email API pricing (60-day trial, 100/day, Essentials $19.95/month) — https://www.twilio.com/en-us/products/email-api/pricing</li>
+<li>[S7] Mailpit — https://github.com/axllent/mailpit</li>
+<li>[S8] CNDP, Law 09-08 (French PDF) — https://www.cndp.ma/wp-content/uploads/2023/11/Loi-09-08-Fr.pdf</li>
+</ul>
+<hr>
+<p><em>Prepared for Phase 1, Task T-1.4. All URLs verified on 5 December 2026. Free tiers and prices change; recheck before deployment.</em></p>
+</main>
+
+<footer>
+  <p>Smart Absence Management Project &middot; Updated 5 December 2026</p>
+</footer>
+</div>
+</body>
+</html>

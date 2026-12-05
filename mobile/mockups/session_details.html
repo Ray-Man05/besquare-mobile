@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette 5.5 — Détails d'une Séance</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:var(--tint);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+  .phone{width:360px;height:640px;background:#fff;border:8px solid #333;border-radius:30px;overflow:hidden}
+  .header{background:var(--navy);color:#fff;padding:16px}
+  .badge{font-size:10px;background:var(--gold);color:#332000;padding:2px 8px;border-radius:12px;display:inline-block;margin-bottom:8px}
+  .title{font-size:18px;font-weight:bold;margin:0}
+  .sub{font-size:12px;opacity:.9;margin:0}
+  .content{padding:16px}
+  .session-info{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+  .session-info .title{font-size:16px;font-weight:600;color:var(--navy);margin-bottom:8px}
+  .session-info .meta{font-size:12px;color:var(--ink-soft);margin-bottom:4px}
+  .participation{background:#fff;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:16px}
+  .participation .stat-title{font-size:13px;font-weight:600;color:var(--navy);margin-bottom:8px}
+  .participation .stat-value{font-size:28px;font-weight:bold;color:var(--navy)}
+  .participation .stat-label{font-size:11px;color:var(--ink-soft)}
+  .list-section{margin-bottom:16px}
+  .section-title{font-size:13px;font-weight:600;color:var(--navy);margin-bottom:8px}
+  .student-item{background:#fff;border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+  .student-info .name{font-weight:600}
+  .student-info .method{font-size:10px;color:var(--ink-soft);text-transform:uppercase}
+  .status{font-size:11px;font-weight:600}
+  .status--present{color:#2d5a27}
+  .status--absent{color:#8a1f1f}
+  .footer{padding:12px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="header">
+    <div class="badge">FIGURE 5.5</div>
+    <div class="title">Détails de Séance</div>
+    <div class="sub">Mathématiques L3 · 02 déc. 2026</div>
+  </div>
+  <div class="content">
+    <div class="session-info">
+      <div class="title">Séance du 02 décembre 2026</div>
+      <div class="meta">Heure de début : 14:00 · Durée : 90 min</div>
+      <div class="meta">Enseignant : M. Benbrahim</div>
+      <div class="meta">Salle : Amphi B</div>
+    </div>
+    <div class="participation">
+      <div class="stat-title">Taux de participation</div>
+      <div class="stat-value">84%</div>
+      <div class="stat-label">42 sur 50 étudiants présents</div>
+    </div>
+    <div class="list-section">
+      <div class="section-title">Étudiants présents (42)</div>
+      <div class="student-item"><div class="student-info"><div class="name">Ahmed Benali</div><div class="method">Face · 0.94</div></div><span class="status status--present">Présent</span></div>
+      <div class="student-item"><div class="student-info"><div class="name">Youssef El Amrani</div><div class="method">Voice · 0.89</div></div><span class="status status--present">Présent</span></div>
+      <div class="student-item"><div class="student-info"><div class="name">Fatima Zahra</div><div class="method">Manuel</div></div><span class="status status--present">Présent</span></div>
+    </div>
+    <div class="list-section">
+      <div class="section-title">Étudiants absents (8)</div>
+      <div class="student-item"><div class="student-info"><div class="name">Omar Chakib</div><div class="method">—</div></div><span class="status status--absent">Absent</span></div>
+      <div class="student-item"><div class="student-info"><div class="name">Salma Tazi</div><div class="method">—</div></div><span class="status status--absent">Absent</span></div>
+    </div>
+  </div>
+  <div class="footer">SmartAbsence · FST Marrakech</div>
+</div>
+</body>
+</html>

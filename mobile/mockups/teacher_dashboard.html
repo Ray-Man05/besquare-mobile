@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Maquette 5.2 — Dashboard Enseignant</title>
+<style>
+  :root{--navy:#002952;--gold:#b89d5c;--ink:#1c2733;--ink-soft:#556270;--line:#d8e1ec;--tint:#f3f6fa}
+  *{box-sizing:border-box}
+  body{margin:0;padding:0;background:var(--tint);color:var(--ink);font-family:"Segoe UI",system-ui,sans-serif}
+  .phone{width:360px;height:640px;background:#fff;border:8px solid #333;border-radius:30px;overflow:hidden}
+  .header{background:var(--navy);color:#fff;padding:16px}
+  .badge{font-size:10px;background:var(--gold);color:#332000;padding:2px 8px;border-radius:12px;display:inline-block;margin-bottom:8px}
+  .title{font-size:18px;font-weight:bold;margin:0}
+  .sub{font-size:12px;opacity:.9;margin:0}
+  .content{padding:16px;height:calc(100% - 120px);overflow-y:auto}
+  .stat-row{display:flex;gap:12px;margin-bottom:16px}
+  .stat{flex:1;background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px}
+  .stat .num{font-size:20px;font-weight:bold;color:var(--navy)}
+  .stat .lbl{font-size:11px;color:var(--ink-soft)}
+  .list-section{margin-bottom:16px}
+  .section-title{font-size:13px;font-weight:600;color:var(--navy);margin-bottom:8px}
+  .student-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+  .student-info .name{font-weight:600}
+  .student-info .group{font-size:11px;color:var(--ink-soft)}
+  .status{padding:4px 8px;border-radius:4px;font-size:11px;font-weight:600}
+  .status--present{background:#e7f4e4;color:#2d5a27}
+  .status--absent{background:#fdecea;color:#8a1f1f}
+  .footer{padding:12px 16px;border-top:1px solid var(--line);font-size:11px;color:var(--ink-soft)}
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="header">
+    <div class="badge">FIGURE 5.2</div>
+    <div class="title">Tableau de bord — Enseignant</div>
+    <div class="sub">Mathématiques L3 · Séance en cours</div>
+  </div>
+  <div class="content">
+    <div class="stat-row">
+      <div class="stat"><div class="num">42</div><div class="lbl">Étudiants présents</div></div>
+      <div class="stat"><div class="num">8</div><div class="lbl">Étudiants absents</div></div>
+    </div>
+    <div class="list-section">
+      <div class="section-title">Présents (42)</div>
+      <div class="student-card"><div class="student-info"><div class="name">Ahmed Benali</div><div class="group">L3 — Groupe A</div></div><span class="status status--present">Présent</span></div>
+      <div class="student-card"><div class="student-info"><div class="name">Youssef El Amrani</div><div class="group">L3 — Groupe A</div></div><span class="status status--present">Présent</span></div>
+      <div class="student-card"><div class="student-info"><div class="name">Fatima Zahra</div><div class="group">L3 — Groupe B</div></div><span class="status status--present">Présent</span></div>
+    </div>
+    <div class="list-section">
+      <div class="section-title">Absents (8)</div>
+      <div class="student-card"><div class="student-info"><div class="name">Omar Chakib</div><div class="group">L3 — Groupe C</div></div><span class="status status--absent">Absent</span></div>
+      <div class="student-card"><div class="student-info"><div class="name">Salma Tazi</div><div class="group">L3 — Groupe C</div></div><span class="status status--absent">Absent</span></div>
+    </div>
+  </div>
+  <div class="footer">SmartAbsence · FST Marrakech</div>
+</div>
+</body>
+</html>
