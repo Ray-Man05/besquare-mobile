@@ -9,6 +9,7 @@ import '../models/user.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/kpi_card.dart';
 import '../widgets/status_badge.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class TeacherDashboard extends StatefulWidget {
   const TeacherDashboard({super.key});
@@ -46,7 +47,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                 color: kGold.withOpacity(0.2),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.school, color: kGold, size: 20),
+              child: SvgPicture.asset('assets/icons/custom_icon.svg', color: kGold, width: 20, height: 20),
             ),
             const SizedBox(width: 8),
             const Text(
@@ -72,6 +73,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               state.logout();
               Navigator.pushReplacementNamed(context, '/login');
             },
+          ),
+          IconButton(
+            tooltip: 'Paramètres',
+            icon: const Icon(Icons.settings),
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
           ),
         ],
       ),

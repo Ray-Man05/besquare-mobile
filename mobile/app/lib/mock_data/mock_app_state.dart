@@ -9,6 +9,16 @@ import '../models/user.dart';
 import 'demo_data.dart';
 
 class MockAppState extends ChangeNotifier {
+  // Dark‑mode flag (persisted only in‑memory for the mock app)
+  bool _isDarkMode = false;
+
+  bool get isDarkMode => _isDarkMode;
+
+  void toggleDarkMode() {
+    _isDarkMode = !_isDarkMode;
+    notifyListeners();
+  }
+
   final List<User> _users;
   final List<Classe> _classes;
   final List<Seance> _seances;

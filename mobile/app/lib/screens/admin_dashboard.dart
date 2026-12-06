@@ -34,6 +34,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
               Navigator.pushReplacementNamed(context, '/login');
             },
           ),
+          IconButton(
+            tooltip: 'Paramètres',
+            icon: const Icon(Icons.settings),
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
+          ),
         ],
       ),
       body: IndexedStack(

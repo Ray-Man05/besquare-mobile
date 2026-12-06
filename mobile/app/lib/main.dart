@@ -11,6 +11,8 @@ import 'screens/student_detail.dart';
 import 'screens/student_home.dart';
 import 'screens/teacher_dashboard.dart';
 import 'widgets/app_theme.dart';
+import 'package:responsive_framework/responsive_framework.dart';
+import 'screens/settings_screen.dart';
 
 void main() {
   runApp(const SmartAbsenceApp());
@@ -25,10 +27,20 @@ class SmartAbsenceApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider<MockAppState>(
       create: (_) => mockState ?? MockAppState(),
-      child: MaterialApp(
+      builder: (context, _) => MaterialApp(
         title: 'Gestion des Absences',
         debugShowCheckedModeBanner: false,
         theme: appTheme,
+        darkTheme: ThemeData.dark().copyWith(
+          colorScheme: const ColorScheme.dark(
+            primary: kNavy,
+            secondary: kGold,
+          ),
+          scaffoldBackgroundColor: Colors.grey[900],
+        ),
+        themeMode: Provider.of<MockAppState>(context).isDarkMode
+            ? ThemeMode.dark
+            : ThemeMode.light,
         initialRoute: '/login',
         routes: {
           '/login': (context) => const LoginScreen(),
@@ -36,6 +48,7 @@ class SmartAbsenceApp extends StatelessWidget {
           '/student-home': (context) => const StudentHome(),
           '/session-history': (context) => const SessionHistory(),
           '/admin-dashboard': (context) => const AdminDashboard(),
+          '/settings': (context) => const SettingsScreen(),
         },
         onGenerateRoute: (settings) {
           if (settings.name == '/session-details') {

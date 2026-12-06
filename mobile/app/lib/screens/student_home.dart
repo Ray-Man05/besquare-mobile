@@ -70,6 +70,11 @@ class _StudentHomeState extends State<StudentHome> {
               Navigator.pushReplacementNamed(context, '/login');
             },
           ),
+          IconButton(
+            tooltip: 'Paramètres',
+            icon: const Icon(Icons.settings),
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
+          ),
         ],
       ),
       body: IndexedStack(
