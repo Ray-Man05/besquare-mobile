@@ -29,7 +29,7 @@ class EmptyStateWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: kNavy.withOpacity(0.06),
+                color: kNavy.withValues(alpha: 0.06),
                 shape: BoxShape.circle,
               ),
               child: Icon(icon, size: 48, color: kNavy),
@@ -38,17 +38,17 @@ class EmptyStateWidget extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: kInk,
+                color: getInk(context),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               description,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: kInkSoft),
+              style: TextStyle(fontSize: 13, color: getInkSoft(context)),
             ),
             if (buttonLabel != null && onButtonPressed != null) ...[
               const SizedBox(height: 20),

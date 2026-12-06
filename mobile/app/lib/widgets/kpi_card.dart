@@ -40,9 +40,9 @@ class KpiCard extends StatelessWidget {
                     child: Text(
                       title,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: kInkSoft,
+                        color: getInkSoft(context),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -62,7 +62,7 @@ class KpiCard extends StatelessWidget {
               Text(
                 subtitle,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: kInkSoft),
+                style: TextStyle(fontSize: 11, color: getInkSoft(context)),
               ),
             ],
           ),

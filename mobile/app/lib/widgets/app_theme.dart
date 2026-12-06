@@ -14,6 +14,12 @@ const Color kInkSoft = Color(0xFF556270);
 /// Bordures
 const Color kLine = Color(0xFFD8E1EC);
 
+/// Texte principal dynamique selon le mode (clair/sombre)
+Color getInk(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? Colors.white : kInk;
+
+/// Texte secondaire dynamique selon le mode (clair/sombre)
+Color getInkSoft(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : kInkSoft;
+
 /// Thème de l'application Smart Absence.
 ThemeData get appTheme {
   return ThemeData(
