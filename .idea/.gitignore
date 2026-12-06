@@ -1,3 +1,11 @@
 # Default ignored files
+*.iml
 /shelf/
 /workspace.xml
+/tasks.xml
+/usage.statistics.xml
+/caches/
+/libraries/
+/dictionaries/
+/assetSearch/
+/deviceManager.xml
