@@ -35,8 +35,41 @@ class SmartAbsenceApp extends StatelessWidget {
           colorScheme: const ColorScheme.dark(
             primary: kNavy,
             secondary: kGold,
+            surface: Color(0xFF1E293B),
+            onSurface: Colors.white,
           ),
-          scaffoldBackgroundColor: Colors.grey[900],
+          scaffoldBackgroundColor: const Color(0xFF0F172A),
+          cardTheme: const CardThemeData(
+            color: Color(0xFF1E293B),
+            elevation: 1,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.all(Radius.circular(8)),
+              side: BorderSide(color: Color(0xFF334155)),
+            ),
+          ),
+          appBarTheme: const AppBarTheme(
+            backgroundColor: Color(0xFF0F172A),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            centerTitle: true,
+          ),
+          inputDecorationTheme: InputDecorationTheme(
+            filled: true,
+            fillColor: const Color(0xFF1E293B),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFF334155)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: Color(0xFF334155)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(8),
+              borderSide: const BorderSide(color: kGold, width: 2),
+            ),
+            labelStyle: const TextStyle(color: Color(0xFF94A3B8)),
+          ),
         ),
         themeMode: Provider.of<MockAppState>(context).isDarkMode
             ? ThemeMode.dark
