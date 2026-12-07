@@ -180,12 +180,12 @@ class _StudentHomeState extends State<StudentHome> {
           ),
           const SizedBox(height: 16),
 
-          const Text(
+          Text(
             'Statistiques de présence',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: kNavy,
+              color: getInk(context),
             ),
           ),
           const SizedBox(height: 10),
@@ -231,9 +231,9 @@ class _StudentHomeState extends State<StudentHome> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: kLine),
+              border: Border.all(color: Theme.of(context).dividerColor),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,8 +262,8 @@ class _StudentHomeState extends State<StudentHome> {
                   borderRadius: BorderRadius.circular(4),
                   child: LinearProgressIndicator(
                     value: taux,
-                    backgroundColor: kLine,
-                    color: taux >= 0.75 ? kNavy : const Color(0xFFC62828),
+                    backgroundColor: cLine(context),
+                    color: taux >= 0.75 ? cNavy(context) : const Color(0xFFC62828),
                     minHeight: 8,
                   ),
                 ),
@@ -276,12 +276,12 @@ class _StudentHomeState extends State<StudentHome> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              Text(
                 'Historique des séances',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: kNavy,
+                  color: getInk(context),
                 ),
               ),
               Text(
@@ -327,10 +327,10 @@ class _StudentHomeState extends State<StudentHome> {
                 children: [
                   Text(
                     seance?.titre ?? p.seanceId,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: kInk,
+                      color: cInk(context),
                     ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
@@ -339,22 +339,22 @@ class _StudentHomeState extends State<StudentHome> {
                   Text(
                     '${p.timestamp.day}/${p.timestamp.month} ${p.timestamp.hour.toString().padLeft(2, '0')}:${p.timestamp.minute.toString().padLeft(2, '0')}'
                     '${seance?.salle != null ? ' · ${seance!.salle}' : ''}',
-                    style: const TextStyle(fontSize: 11, color: kInkSoft),
+                    style: TextStyle(fontSize: 11, color: cInkSoft(context)),
                   ),
                   const SizedBox(height: 4),
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: kNavy.withOpacity(0.08),
+                      color: cNavy(context).withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       'Méthode : ${p.methodeLibelle}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 9,
                         fontWeight: FontWeight.w600,
-                        color: kNavy,
+                        color: cNavy(context),
                       ),
                     ),
                   ),
@@ -364,8 +364,10 @@ class _StudentHomeState extends State<StudentHome> {
             if (needsComplaint)
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: kNavy,
-                  side: const BorderSide(color: kNavy),
+                  foregroundColor: isDarkMode(context) ? const Color(0xFF94A3B8) : kNavy,
+                  side: BorderSide(
+                    color: isDarkMode(context) ? const Color(0xFF64748B) : kNavy,
+                  ),
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -396,12 +398,12 @@ class _StudentHomeState extends State<StudentHome> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: Row(
             children: [
-              const Text(
+              Text(
                 'Mes Réclamations',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: kInk,
+                  color: cInk(context),
                 ),
               ),
               const Spacer(),
@@ -463,10 +465,10 @@ class _StudentHomeState extends State<StudentHome> {
                 Expanded(
                   child: Text(
                     seance?.titre ?? r.seanceId,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: kNavy,
+                      color: cNavy(context),
                     ),
                   ),
                 ),
@@ -491,12 +493,12 @@ class _StudentHomeState extends State<StudentHome> {
             const SizedBox(height: 4),
             Text(
               'Raison : ${r.raison ?? 'Réclamation'} · Date : ${r.dateReclamation.day}/${r.dateReclamation.month}/${r.dateReclamation.year}',
-              style: const TextStyle(fontSize: 11, color: kInkSoft),
+              style: TextStyle(fontSize: 11, color: cInkSoft(context)),
             ),
             const SizedBox(height: 6),
             Text(
               r.text,
-              style: const TextStyle(fontSize: 13, color: kInk),
+              style: TextStyle(fontSize: 13, color: cInk(context)),
             ),
             if (r.reviewReason != null) ...[
               const SizedBox(height: 8),
@@ -544,13 +546,13 @@ class _StudentHomeState extends State<StudentHome> {
                     children: [
                       CircleAvatar(
                         radius: 28,
-                        backgroundColor: kNavy.withOpacity(0.12),
+                        backgroundColor: cNavy(context).withValues(alpha: 0.15),
                         child: Text(
                           student.prenom.isNotEmpty ? student.prenom[0] : '?',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.bold,
-                            color: kNavy,
+                            color: cNavy(context),
                           ),
                         ),
                       ),
@@ -561,18 +563,18 @@ class _StudentHomeState extends State<StudentHome> {
                           children: [
                             Text(
                               student.nomComplet,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: kInk,
+                                color: cInk(context),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               student.email,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
-                                color: kInkSoft,
+                                color: cInkSoft(context),
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -605,15 +607,15 @@ class _StudentHomeState extends State<StudentHome> {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: kNavy.withOpacity(0.08),
+                                      color: cNavy(context).withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(
                                       'Matricule: ${student.matricule}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.bold,
-                                        color: kNavy,
+                                        color: cNavy(context),
                                       ),
                                     ),
                                   ),
@@ -652,26 +654,26 @@ class _StudentHomeState extends State<StudentHome> {
                         Icons.shield,
                         color: student.biometricConsent
                             ? const Color(0xFF2E7D32)
-                            : kNavy,
+                            : cNavy(context),
                         size: 20,
                       ),
                       const SizedBox(width: 8),
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Protection des Données (Loi 09-08)',
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: kNavy,
+                            color: cNavy(context),
                           ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     'Conformément à la délibération CNDP n° 478-2013, la reconnaissance faciale est optionnelle. Aucune photo brute n\'est stockée ; seules les empreintes mathématiques 128-D sont traitées.',
-                    style: TextStyle(fontSize: 11, color: kInkSoft),
+                    style: TextStyle(fontSize: 11, color: cInkSoft(context)),
                   ),
                   const Divider(height: 20),
                   SwitchListTile(
@@ -691,7 +693,7 @@ class _StudentHomeState extends State<StudentHome> {
                         fontSize: 11,
                         color: student.biometricConsent
                             ? const Color(0xFF2E7D32)
-                            : kInkSoft,
+                            : cInkSoft(context),
                       ),
                     ),
                     value: student.biometricConsent,
@@ -725,12 +727,12 @@ class _StudentHomeState extends State<StudentHome> {
                   spacing: 6,
                   runSpacing: 4,
                   children: [
-                    const Text(
+                    Text(
                       'Centre d\'alertes',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
-                        color: kNavy,
+                        color: cNavy(context),
                       ),
                     ),
                     if (unreadCount > 0)
@@ -806,16 +808,16 @@ class _StudentHomeState extends State<StudentHome> {
         iconData = Icons.chat_bubble_outline;
         break;
       default:
-        iconColor = kNavy;
+        iconColor = cNavy(context);
         iconData = Icons.info_outline;
     }
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
-      color: n.read ? Colors.white : kGold.withOpacity(0.08),
+      color: n.read ? cSurface(context) : cGold(context).withValues(alpha: 0.12),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: iconColor.withOpacity(0.12),
+          backgroundColor: iconColor.withValues(alpha: 0.18),
           child: Icon(iconData, color: iconColor, size: 20),
         ),
         title: Text(
@@ -823,7 +825,7 @@ class _StudentHomeState extends State<StudentHome> {
           style: TextStyle(
             fontSize: 13,
             fontWeight: n.read ? FontWeight.w600 : FontWeight.bold,
-            color: kInk,
+            color: cInk(context),
           ),
         ),
         subtitle: Column(
@@ -832,12 +834,12 @@ class _StudentHomeState extends State<StudentHome> {
             const SizedBox(height: 2),
             Text(
               n.body,
-              style: const TextStyle(fontSize: 12, color: kInkSoft),
+              style: TextStyle(fontSize: 12, color: cInkSoft(context)),
             ),
             const SizedBox(height: 4),
             Text(
               '${n.createdAt.day}/${n.createdAt.month} ${n.createdAt.hour.toString().padLeft(2, '0')}:${n.createdAt.minute.toString().padLeft(2, '0')}',
-              style: const TextStyle(fontSize: 10, color: kInkSoft),
+              style: TextStyle(fontSize: 10, color: cInkSoft(context)),
             ),
           ],
         ),

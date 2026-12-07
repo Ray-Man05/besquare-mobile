@@ -1,26 +1,40 @@
 /// Thème de l'application : couleurs navy/gold du cahier des charges.
 import 'package:flutter/material.dart';
 
-/// Couleur principale : navy #002952
+// --- Couleurs Mode Clair ---
 const Color kNavy = Color(0xFF002952);
-/// Couleur d'accent : gold #B89D5C
 const Color kGold = Color(0xFFB89D5C);
-/// Fond de l'application
 const Color kBackground = Color(0xFFF3F6FA);
-/// Texte principal
+const Color kSurface = Colors.white;
 const Color kInk = Color(0xFF1C2733);
-/// Texte secondaire
 const Color kInkSoft = Color(0xFF556270);
-/// Bordures
 const Color kLine = Color(0xFFD8E1EC);
 
-/// Texte principal dynamique selon le mode (clair/sombre)
-Color getInk(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? Colors.white : kInk;
+// --- Alternatives Mode Sombre ---
+const Color kNavyDark = Color(0xFF60A5FA); // Cyan / bleu clair très lisible sur fond sombre
+const Color kGoldDark = Color(0xFFFBBF24); // Or / ambre éclatant
+const Color kBackgroundDark = Color(0xFF0F172A); // Slate 900
+const Color kSurfaceDark = Color(0xFF1E293B); // Slate 800
+const Color kInkDark = Color(0xFFF8FAFC); // Blanc / Slate 50
+const Color kInkSoftDark = Color(0xFF94A3B8); // Slate 400
+const Color kLineDark = Color(0xFF334155); // Slate 700
 
-/// Texte secondaire dynamique selon le mode (clair/sombre)
-Color getInkSoft(BuildContext context) => Theme.of(context).brightness == Brightness.dark ? const Color(0xFF94A3B8) : kInkSoft;
+// --- Helpers Dynamiques ---
+bool isDarkMode(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
 
-/// Thème de l'application Smart Absence.
+Color cNavy(BuildContext context) => isDarkMode(context) ? kNavyDark : kNavy;
+Color cGold(BuildContext context) => isDarkMode(context) ? kGoldDark : kGold;
+Color cBackground(BuildContext context) => isDarkMode(context) ? kBackgroundDark : kBackground;
+Color cSurface(BuildContext context) => isDarkMode(context) ? kSurfaceDark : kSurface;
+Color cInk(BuildContext context) => isDarkMode(context) ? kInkDark : kInk;
+Color cInkSoft(BuildContext context) => isDarkMode(context) ? kInkSoftDark : kInkSoft;
+Color cLine(BuildContext context) => isDarkMode(context) ? kLineDark : kLine;
+
+Color getInk(BuildContext context) => cInk(context);
+Color getInkSoft(BuildContext context) => cInkSoft(context);
+
+/// Thème clair de l'application Smart Absence.
 ThemeData get appTheme {
   return ThemeData(
     useMaterial3: true,
@@ -30,7 +44,7 @@ ThemeData get appTheme {
     colorScheme: const ColorScheme.light(
       primary: kNavy,
       secondary: kGold,
-      surface: Colors.white,
+      surface: kSurface,
       background: kBackground,
       onPrimary: Colors.white,
       onSecondary: Color(0xFF332000),
@@ -61,7 +75,7 @@ ThemeData get appTheme {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: kSurface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(8),
         borderSide: const BorderSide(color: kLine),
@@ -77,7 +91,7 @@ ThemeData get appTheme {
       labelStyle: const TextStyle(color: kInkSoft),
     ),
     cardTheme: const CardThemeData(
-      color: Colors.white,
+      color: kSurface,
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(8)),

@@ -53,13 +53,13 @@ class StudentDetail extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 30,
-                      backgroundColor: kNavy.withOpacity(0.1),
+                      backgroundColor: cNavy(context).withValues(alpha: 0.15),
                       child: Text(
                         student.prenom.isNotEmpty ? student.prenom[0] : '?',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.bold,
-                          color: kNavy,
+                          color: cNavy(context),
                         ),
                       ),
                     ),
@@ -70,18 +70,18 @@ class StudentDetail extends StatelessWidget {
                         children: [
                           Text(
                             student.nomComplet,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.bold,
-                              color: kInk,
+                              color: getInk(context),
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             student.email,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: kInkSoft,
+                              color: getInkSoft(context),
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -92,14 +92,14 @@ class StudentDetail extends StatelessWidget {
                               if (student.groupe != null)
                                 _tag(
                                   student.groupe!,
-                                  kGold.withOpacity(0.18),
-                                  kNavy,
+                                  cGold(context).withValues(alpha: 0.18),
+                                  cNavy(context),
                                 ),
                               if (student.matricule != null)
                                 _tag(
                                   'Matricule: ${student.matricule}',
-                                  kBackground,
-                                  kInkSoft,
+                                  cNavy(context).withValues(alpha: 0.12),
+                                  cNavy(context),
                                 ),
                               _tag(
                                 student.biometricConsent
@@ -123,12 +123,12 @@ class StudentDetail extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
+            Text(
               'Statistiques de présence',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: kNavy,
+                color: getInk(context),
               ),
             ),
             const SizedBox(height: 14),
@@ -136,6 +136,7 @@ class StudentDetail extends StatelessWidget {
               children: [
                 Expanded(
                   child: _statCercle(
+                    context,
                     '${(taux * 100).round()}%',
                     'Taux de présence',
                     kNavy,
@@ -145,6 +146,7 @@ class StudentDetail extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _statCercle(
+                    context,
                     '$absences',
                     'Absences',
                     const Color(0xFFC62828),
@@ -154,6 +156,7 @@ class StudentDetail extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _statCercle(
+                    context,
                     '$retards',
                     'Retards',
                     const Color(0xFFF57C00),
@@ -166,16 +169,16 @@ class StudentDetail extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text(
+                Text(
                   'Progression globale',
-                  style: TextStyle(fontSize: 13, color: kInkSoft),
+                  style: TextStyle(fontSize: 13, color: getInkSoft(context)),
                 ),
                 Text(
                   '${presences.length} séance(s)',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: kNavy,
+                    color: getInk(context),
                   ),
                 ),
               ],
@@ -191,22 +194,22 @@ class StudentDetail extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            const Text(
+            Text(
               'Historique des séances',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: kNavy,
+                color: getInk(context),
               ),
             ),
             const SizedBox(height: 12),
             if (presences.isEmpty)
-              const Text(
+              Text(
                 'Aucun enregistrement de présence.',
-                style: TextStyle(color: kInkSoft),
+                style: TextStyle(color: cInkSoft(context)),
               )
             else
-              ...presences.map((p) => _listePresence(state, p)),
+              ...presences.map((p) => _listePresence(context, state, p)),
           ],
         ),
       ),
@@ -233,32 +236,34 @@ class StudentDetail extends StatelessWidget {
   }
 
   Widget _statCercle(
+    BuildContext context,
     String valeur,
     String libelle,
     Color couleur,
     IconData icone,
   ) {
+    final effectiveCouleur = (couleur == kNavy) ? cNavy(context) : couleur;
     return Column(
       children: [
         Container(
           width: 72,
           height: 72,
           decoration: BoxDecoration(
-            color: couleur.withOpacity(0.1),
+            color: effectiveCouleur.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(36),
-            border: Border.all(color: couleur.withOpacity(0.3)),
+            border: Border.all(color: effectiveCouleur.withValues(alpha: 0.35)),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icone, color: couleur, size: 20),
+              Icon(icone, color: effectiveCouleur, size: 20),
               const SizedBox(height: 4),
               Text(
                 valeur,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: couleur,
+                  color: effectiveCouleur,
                 ),
               ),
             ],
@@ -267,14 +272,14 @@ class StudentDetail extends StatelessWidget {
         const SizedBox(height: 6),
         Text(
           libelle,
-          style: const TextStyle(fontSize: 11, color: kInkSoft),
+          style: TextStyle(fontSize: 11, color: cInkSoft(context)),
           textAlign: TextAlign.center,
         ),
       ],
     );
   }
 
-  Widget _listePresence(MockAppState state, Presence p) {
+  Widget _listePresence(BuildContext context, MockAppState state, Presence p) {
     final seance = state.seanceById(p.seanceId);
     final statusColor = hexToColor(p.statutColorHex);
 
@@ -282,14 +287,14 @@ class StudentDetail extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cSurface(context),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: kLine),
+        border: Border.all(color: cLine(context)),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: statusColor.withOpacity(0.15),
+            backgroundColor: statusColor.withValues(alpha: 0.18),
             child: Icon(
               p.statut == 'present'
                   ? Icons.check_circle
@@ -309,17 +314,17 @@ class StudentDetail extends StatelessWidget {
               children: [
                 Text(
                   seance?.titre ?? p.seanceId,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: kInk,
+                    color: cInk(context),
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   '${p.timestamp.day}/${p.timestamp.month} · '
                   '${p.timestamp.hour.toString().padLeft(2, '0')}:${p.timestamp.minute.toString().padLeft(2, '0')}',
-                  style: const TextStyle(fontSize: 12, color: kInkSoft),
+                  style: TextStyle(fontSize: 12, color: cInkSoft(context)),
                 ),
                 const SizedBox(height: 6),
                 Wrap(
@@ -331,7 +336,7 @@ class StudentDetail extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: kNavy.withOpacity(0.08),
+                        color: cNavy(context).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -339,10 +344,10 @@ class StudentDetail extends StatelessWidget {
                             (p.score != null
                                 ? ' · ${(p.score! * 100).round()}%'
                                 : ''),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w600,
-                          color: kNavy,
+                          color: cNavy(context),
                         ),
                       ),
                     ),

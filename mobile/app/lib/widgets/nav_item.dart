@@ -1,3 +1,5 @@
+library;
+
 /// Élément de navigation inférieur avec icône et libellé.
 import 'package:flutter/material.dart';
 import '../widgets/app_theme.dart';
@@ -18,6 +20,9 @@ class NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activeColor = cNavy(context);
+    final inactiveColor = cInkSoft(context);
+
     return GestureDetector(
       onTap: onTap,
       child: Column(
@@ -26,7 +31,7 @@ class NavItem extends StatelessWidget {
         children: [
           Icon(
             icon,
-            color: isActive ? kNavy : kInkSoft,
+            color: isActive ? activeColor : inactiveColor,
             size: 24,
           ),
           const SizedBox(height: 4),
@@ -35,7 +40,7 @@ class NavItem extends StatelessWidget {
             style: TextStyle(
               fontSize: 10,
               fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
-              color: isActive ? kNavy : kInkSoft,
+              color: isActive ? activeColor : inactiveColor,
             ),
           ),
         ],
