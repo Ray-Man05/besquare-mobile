@@ -89,8 +89,9 @@ class Presence {
       timestamp: timestamp ?? this.timestamp,
       checkedByHuman: checkedByHuman ?? this.checkedByHuman,
       score: clearScore ? null : (score ?? this.score),
-      modelVersion:
-          clearModelVersion ? null : (modelVersion ?? this.modelVersion),
+      modelVersion: clearModelVersion
+          ? null
+          : (modelVersion ?? this.modelVersion),
     );
   }
 

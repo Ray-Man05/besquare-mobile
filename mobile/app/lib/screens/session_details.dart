@@ -1,11 +1,31 @@
-/// Figure 5.5 — Détails d'une session avec pointage manuel, IA faciale, STT vocal, QR code et fermeture.
+library;
+
+/// Figure 5.5 — Détails d'une séance : pointage manuel, IA faciale, STT vocal, QR code et fermeture.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../mock_data/demo_data.dart';
 import '../mock_data/mock_app_state.dart';
+import '../models/presence.dart';
+import '../models/reclamation.dart';
 import '../models/seance.dart';
 import '../models/user.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/status_badge.dart';
+import '../widgets/ui.dart';
+import 'complaint_dialog.dart';
+import '../widgets/app_icons.dart';
+
+const _statuts = ['present', 'absent', 'retard', 'excuse'];
+const _pluriels = {
+  'present': 'Présents',
+  'absent': 'Absents',
+  'retard': 'Retards',
+  'excuse': 'Excusés',
+};
+const _h20 = EdgeInsets.symmetric(horizontal: 20);
 
 class SessionDetails extends StatefulWidget {
   final Seance? seance;
@@ -17,8 +37,7 @@ class SessionDetails extends StatefulWidget {
 }
 
 class _SessionDetailsState extends State<SessionDetails> {
-  int _selectedIndex = 1;
-  String _statusFilter = 'all'; // 'all', 'present', 'absent', 'retard', 'excuse'
+  String _statusFilter = 'all'; // 'all' ou une clé de _statuts
 
   @override
   Widget build(BuildContext context) {
@@ -27,585 +46,658 @@ class _SessionDetailsState extends State<SessionDetails> {
     final seanceTarget = widget.seance ?? routeSeance ?? DemoData.seanceOuverte;
     final seance = state.seanceById(seanceTarget.id) ?? seanceTarget;
 
+    final me = state.currentUser;
+    if (me?.role == 'etudiant') return _studentView(state, seance, me!);
+
     final classe = state.classById(seance.classeId);
     final students = state.studentsInClass(seance.classeId);
-    final presences = state.presencesForSession(seance.id);
+    final presenceOf = {
+      for (final p in state.presencesForSession(seance.id)) p.etudiantId: p,
+    };
+    // Un étudiant non pointé compte comme absent.
+    String statusOf(String id) => presenceOf[id]?.statut ?? 'absent';
 
-    String statusOf(String studentId) {
-      for (final p in presences) {
-        if (p.etudiantId == studentId) return p.statut;
-      }
-      return 'absent';
-    }
-
-    String methodOf(String studentId) {
-      for (final p in presences) {
-        if (p.etudiantId == studentId) return p.methodeLibelle;
-      }
-      return 'Manuel';
-    }
-
-    final presentesCount =
-        students.where((s) => statusOf(s.id) == 'present').length;
-    final absentsCount =
-        students.where((s) => statusOf(s.id) == 'absent').length;
-    final retardsCount =
-        students.where((s) => statusOf(s.id) == 'retard').length;
-    final excusesCount =
-        students.where((s) => statusOf(s.id) == 'excuse').length;
-
+    final counts = {
+      for (final k in _statuts)
+        k: students.where((s) => statusOf(s.id) == k).length,
+    };
     final total = students.length;
-    final participation = total > 0 ? (presentesCount + excusesCount) / total : 0.0;
+    final participants = counts['present']! + counts['excuse']!;
 
-    final filteredStudents = students.where((s) {
-      final st = statusOf(s.id);
-      if (_statusFilter == 'all') return true;
-      return st == _statusFilter;
-    }).toList();
+    final filteredStudents = _statusFilter == 'all'
+        ? students
+        : students.where((s) => statusOf(s.id) == _statusFilter).toList();
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(seance.titre),
-        actions: [
-          IconButton(
-            tooltip: 'Déconnexion',
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              state.logout();
-              Navigator.pushReplacementNamed(context, '/login');
-            },
-          ),
-        ],
-      ),
-      body: Column(
+      appBar: AppBar(title: const Text('Détails de la séance')),
+      body: ListView(
+        padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: [
-          // En-tête Navy avec métadonnées de la séance
-          Container(
-            color: kNavy,
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        seance.titre,
-                        style: const TextStyle(
-                          fontFamily: 'Georgia',
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: seance.estOuverte
-                            ? kGold.withOpacity(0.25)
-                            : Colors.white24,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        seance.estOuverte ? 'OUVERTE' : 'FERMÉE',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: seance.estOuverte ? kGold : Colors.white70,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    Text(
-                      'Classe : ${classe?.nom ?? seance.classeId}',
-                      style: const TextStyle(color: Color(0xFFD6E2F0), fontSize: 12),
-                    ),
-                    Text(
-                      'Début : ${seance.debut.day}/${seance.debut.month} ${seance.debut.hour.toString().padLeft(2, '0')}:${seance.debut.minute.toString().padLeft(2, '0')}',
-                      style: const TextStyle(color: Color(0xFFD6E2F0), fontSize: 12),
-                    ),
-                    if (seance.salle != null)
-                      Text(
-                        'Salle : ${seance.salle}',
-                        style: const TextStyle(color: Color(0xFFD6E2F0), fontSize: 12),
-                      ),
-                  ],
-                ),
-              ],
+          Padding(
+            padding: _h20,
+            child: _header(
+              seance,
+              classe?.nom ?? seance.classeId,
+              participants,
+              total,
             ),
           ),
-
-          // Barre d'outils intelligents (Scan Facial IA, STT Vocal, QR Code)
-          Container(
-            color: kNavy.withOpacity(0.04),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+          const SizedBox(height: 16),
+          Padding(
+            padding: _h20,
+            child: IntrinsicHeight(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: kNavy,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                    ),
-                    onPressed: () => _showFaceScanSheet(state, seance, students),
-                    icon: const Icon(Icons.face, size: 16, color: kGold),
-                    label: const Text(
-                      'Scan Facial (IA)',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  Expanded(
+                    child: _ToolButton(
+                      primary: true,
+                      icon: AppIcons.scan,
+                      label: 'Scan Facial (IA)',
+                      onPressed: () =>
+                          _showFaceScanSheet(state, seance, students),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: kNavy,
-                      side: const BorderSide(color: kNavy),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                    ),
-                    onPressed: () => _showVoiceRollCallSheet(state, seance, students),
-                    icon: const Icon(Icons.mic, size: 16),
-                    label: const Text(
-                      'Appel Vocal (STT)',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  Expanded(
+                    child: _ToolButton(
+                      icon: AppIcons.microphone,
+                      label: 'Appel Vocal (STT)',
+                      onPressed: () =>
+                          _showVoiceRollCallSheet(state, seance, students),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: kNavy,
-                      side: const BorderSide(color: kNavy),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                    ),
-                    onPressed: () => _showQrDialog(state, seance, students),
-                    icon: const Icon(Icons.qr_code, size: 16),
-                    label: const Text(
-                      'Code QR',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                  Expanded(
+                    child: _ToolButton(
+                      icon: AppIcons.qrCode,
+                      label: 'Code QR',
+                      onPressed: () => _showQrDialog(state, seance, students),
                     ),
                   ),
                 ],
               ),
             ),
           ),
-
-          // KPI Mini Cards
+          const SizedBox(height: 20),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _statMini(
-                    'Présents',
-                    '$presentesCount',
-                    const Color(0xFF2E7D32),
-                    Icons.check_circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _statMini(
-                    'Absents',
-                    '$absentsCount',
-                    const Color(0xFFC62828),
-                    Icons.cancel,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _statMini(
-                    'Retards',
-                    '$retardsCount',
-                    const Color(0xFFF57C00),
-                    Icons.access_time,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _statMini(
-                    'Excusés',
-                    '$excusesCount',
-                    Colors.purple.shade700,
-                    Icons.verified,
-                  ),
-                ),
-              ],
-            ),
+            padding: _h20,
+            child: PresenceBreakdown(counts: counts),
           ),
+          const SizedBox(height: 20),
+          FilterPills(
+            options: [
+              ('all', 'Tous ($total)'),
+              for (final k in _statuts) (k, '${_pluriels[k]} (${counts[k]})'),
+            ],
+            selected: _statusFilter,
+            onSelected: (k) => setState(() => _statusFilter = k),
+          ),
+          const SizedBox(height: 12),
+          if (filteredStudents.isEmpty)
+            const EmptyStateWidget(
+              title: 'Aucun étudiant',
+              description: 'Aucun étudiant dans cette catégorie.',
+            )
+          else
+            for (final student in filteredStudents)
+              _studentRow(
+                state,
+                seance,
+                student,
+                statusOf(student.id),
+                presenceOf[student.id]?.methodeLibelle ?? 'Manuel',
+              ),
+        ],
+      ),
+      bottomNavigationBar: seance.estOuverte
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: cSurface(context),
+                border: Border(top: BorderSide(color: cLine(context))),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: cDangerSoft(context),
+                        foregroundColor: cDanger(context),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 16,
+                        ),
+                      ),
+                      onPressed: () =>
+                          _confirmClose(state, seance, counts['absent']!),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Fermer la séance & notifier les absents'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
+    );
+  }
 
-          // Taux de participation progress bar
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+  // Vue étudiant en lecture seule : sa présence et sa réclamation, sans outils
+  // de pointage, sans les autres étudiants et sans fermeture de séance.
+  Widget _studentView(MockAppState state, Seance seance, User me) {
+    final classe = state.classById(seance.classeId);
+    final prof = state.userById(seance.profId);
+    final p = state.presenceFor(seance.id, me.id);
+    // Réclamations triées de la plus récente à la plus ancienne.
+    final claim = state
+        .reclamationsForStudent(me.id)
+        .where((r) => r.seanceId == seance.id)
+        .firstOrNull;
+    // Même règle que le dialogue : pas de doublon d'une réclamation en attente ou acceptée.
+    final canClaim =
+        p != null &&
+        isClaimable(p) &&
+        (claim == null || claim.statut == 'rejected');
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Détails de la séance')),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          HeroCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Taux de participation',
-                      style: TextStyle(fontSize: 12, color: kInkSoft),
-                    ),
-                    Text(
-                      total > 0
-                          ? '${(participation * 100).round()}% ($presentesCount/$total)'
-                          : '0%',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: getInk(context),
-                      ),
-                    ),
-                  ],
+                _heroTitle(seance),
+                const SizedBox(height: 6),
+                _meta(
+                  [
+                    classe?.nom ?? seance.classeId,
+                    fmtDateTime(seance.debut),
+                    seance.ouverteJusquaArret
+                        ? 'Jusqu\'à arrêt'
+                        : '${seance.dureeMinutes} min',
+                    if (seance.salle != null) seance.salle!,
+                  ].join(' · '),
                 ),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: participation,
-                    backgroundColor: kLine,
-                    color: kNavy,
-                    minHeight: 6,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Chips de filtrage des statuts
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                _filterChip('all', 'Tous ($total)'),
-                const SizedBox(width: 6),
-                _filterChip('present', 'Présents ($presentesCount)'),
-                const SizedBox(width: 6),
-                _filterChip('absent', 'Absents ($absentsCount)'),
-                const SizedBox(width: 6),
-                _filterChip('retard', 'Retards ($retardsCount)'),
-                const SizedBox(width: 6),
-                _filterChip('excuse', 'Excusés ($excusesCount)'),
-              ],
-            ),
-          ),
-
-          const Divider(height: 1),
-
-          // Liste des étudiants avec menu popup de pointage manuel
-          Expanded(
-            child: filteredStudents.isEmpty
-                ? const Center(
-                    child: Text(
-                      'Aucun étudiant dans cette catégorie.',
-                      style: TextStyle(color: kInkSoft),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    itemCount: filteredStudents.length,
-                    itemBuilder: (context, i) {
-                      final student = filteredStudents[i];
-                      final st = statusOf(student.id);
-                      final m = methodOf(student.id);
-                      return _etudiantRow(state, seance, student, st, m);
-                    },
-                  ),
-          ),
-
-          // Bouton Fermer la séance (si ouverte)
-          if (seance.estOuverte)
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFC62828),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: () {
-                    state.closeSession(seance.id);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Séance fermée. Les étudiants absents ont été notifiés.',
-                        ),
-                        backgroundColor: kNavy,
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.stop_circle_outlined),
-                  label: const Text(
-                    'Fermer la séance & notifier les absents',
-                    overflow: TextOverflow.ellipsis,
+                if (prof != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    prof.nomComplet,
                     maxLines: 1,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w400,
+                      color: _headerSoft,
+                    ),
                   ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          const SectionHeader(title: 'Ma présence'),
+          const SizedBox(height: 12),
+          p == null
+              ? const InfoBanner(
+                  text: 'Aucune présence enregistrée pour le moment.',
+                )
+              : _myPresenceCard(p),
+          const SizedBox(height: 24),
+          const SectionHeader(title: 'Réclamation'),
+          const SizedBox(height: 12),
+          if (claim != null) _claimCard(claim),
+          if (claim != null && canClaim) const SizedBox(height: 12),
+          if (canClaim)
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => showSubmitComplaintDialog(
+                  context,
+                  student: me,
+                  initialSeanceId: seance.id,
                 ),
+                child: const Text('Déposer une réclamation'),
+              ),
+            ),
+          if (claim == null && !canClaim)
+            const InfoBanner(
+              text:
+                  'Rien à contester : seules les absences et les retards '
+                  'peuvent faire l\'objet d\'une réclamation.',
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _myPresenceCard(Presence p) {
+    final soft = cInkSoft(context);
+
+    Widget line(String label, {String? value, double? ratio}) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: soft,
+              ),
+            ),
+          ),
+          if (ratio != null) ...[
+            RingMeter(
+              value: ratio,
+              size: 16,
+              stroke: 2.5,
+              semanticsLabel: label,
+            ),
+            const SizedBox(width: 6),
+          ],
+          if (value != null)
+            Text(
+              value,
+              style: TextStyle(
+                fontFamily: kMonoFont,
+                fontSize: 12,
+                fontWeight: FontWeight.w400,
+                letterSpacing: -0.2,
+                color: cInk(context),
               ),
             ),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        selectedItemColor: kNavy,
-        unselectedItemColor: kInkSoft,
-        onTap: (i) {
-          if (i == 0) {
-            Navigator.pushReplacementNamed(context, '/teacher-dashboard');
-          } else if (i == 1) {
-            Navigator.pushNamed(context, '/session-history');
-          } else if (i == 2) {
-            Navigator.pushReplacementNamed(context, '/teacher-dashboard');
-          }
-        },
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Accueil'),
-          BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Séances'),
-          BottomNavigationBarItem(icon: Icon(Icons.group), label: 'Étudiants'),
+    );
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          StatusBadge(statut: p.statut),
+          const SizedBox(height: 4),
+          line('Méthode', value: p.methodeLibelle),
+          line('Enregistrée le', value: fmtDateTime(p.timestamp)),
+          if (p.score != null)
+            line(
+              'Score de confiance',
+              value: '${(p.score! * 100).round()}%',
+              ratio: p.score,
+            ),
+          if (p.checkedByHuman) line('Validée par l\'enseignant'),
         ],
       ),
     );
   }
 
-  Widget _filterChip(String key, String label) {
-    final active = _statusFilter == key;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: active ? FontWeight.bold : FontWeight.normal,
-          color: active ? Colors.white : cInk(context),
-        ),
-      ),
-      selected: active,
-      selectedColor: cNavy(context),
-      backgroundColor: cSurface(context),
-      side: BorderSide(color: active ? cNavy(context) : cLine(context)),
-      onSelected: (_) => setState(() => _statusFilter = key),
-    );
-  }
-
-  Widget _statMini(String titre, String valeur, Color couleur, IconData icone) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-      decoration: BoxDecoration(
-        color: couleur.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: couleur.withOpacity(0.25)),
-      ),
+  Widget _claimCard(Reclamation r) {
+    final style = reclamationStyle(context, r.statut);
+    return AppCard(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icone, color: couleur, size: 14),
-              const SizedBox(width: 4),
-              Text(
-                valeur,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: couleur,
+              Expanded(
+                child: Text(
+                  r.raison ?? 'Réclamation',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w300,
+                    color: cInk(context),
+                  ),
                 ),
+              ),
+              const SizedBox(width: 8),
+              Tag(
+                label: style.label,
+                color: style.color,
+                icon: style.icon,
+                dense: true,
               ),
             ],
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 4),
+          Text.rich(
+            TextSpan(
+              text: 'Déposée le ',
+              children: [
+                TextSpan(
+                  text: fmtDate(r.dateReclamation, year: true),
+                  style: const TextStyle(
+                    fontFamily: kMonoFont,
+                    fontSize: 12,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+              ],
+            ),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: cInkSoft(context),
+            ),
+          ),
+          const SizedBox(height: 12),
           Text(
-            titre,
-            style: const TextStyle(fontSize: 10, color: kInkSoft),
+            r.text,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w300,
+              height: 1.45,
+              color: cInk(context),
+            ),
+          ),
+          if (r.reviewReason != null) ...[
+            const SizedBox(height: 12),
+            InfoBanner(
+              text: 'Décision de l\'enseignant : ${r.reviewReason}',
+              color: style.color,
+              background: style.bg,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static final _headerSoft = Colors.white.withValues(alpha: 0.82);
+
+  // Ligne de métadonnées mono du bandeau navy (éléments joints par « · »).
+  Widget _meta(String text) => Text(
+    text,
+    maxLines: 2,
+    overflow: TextOverflow.ellipsis,
+    style: TextStyle(
+      fontFamily: kMonoFont,
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      letterSpacing: -0.2,
+      height: 1.35,
+      color: _headerSoft,
+    ),
+  );
+
+  // Statut Ouverte / Fermée (icône + libellé) au-dessus du titre de la séance.
+  Widget _heroTitle(Seance seance) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      seance.estOuverte
+          ? dotTag('OUVERTE', dot: kAccent, color: kAccent)
+          : dotTag('FERMÉE', color: _headerSoft),
+      const SizedBox(height: 6),
+      Text(
+        seance.titre,
+        style: const TextStyle(
+          fontSize: 24,
+          fontWeight: FontWeight.w300,
+          letterSpacing: -0.6,
+          height: 1.15,
+          color: Colors.white,
+        ),
+      ),
+    ],
+  );
+
+  Widget _header(Seance seance, String classeNom, int participants, int total) {
+    final rate = total > 0 ? participants / total : 0.0;
+
+    return HeroCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _heroTitle(seance),
+                const SizedBox(height: 6),
+                _meta(
+                  [
+                    classeNom,
+                    fmtDateTime(seance.debut),
+                    if (seance.salle != null) seance.salle!,
+                  ].join(' · '),
+                ),
+                _meta('$participants/$total présents ou excusés'),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          RingMeter(
+            value: rate,
+            size: 64,
+            color: rate < 0.75 ? kDangerDark : kAccent,
+            trackColor: Colors.white.withValues(alpha: 0.16),
+            tickColor: Colors.white.withValues(alpha: 0.6),
+            threshold: 0.75,
+            semanticsLabel: 'Taux de participation',
+            child: Text(
+              '${(rate * 100).round()}%',
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w300,
+                letterSpacing: -0.4,
+                color: Colors.white,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _etudiantRow(
+  Widget _studentRow(
     MockAppState state,
     Seance seance,
     User student,
     String statutActuel,
     String methodeLabel,
   ) {
-    Color couleurStatut;
-    IconData iconeStatut;
-    String libelleStatut;
-
-    switch (statutActuel) {
-      case 'present':
-        couleurStatut = const Color(0xFF2E7D32);
-        iconeStatut = Icons.check_circle;
-        libelleStatut = 'Présent';
-        break;
-      case 'absent':
-        couleurStatut = const Color(0xFFC62828);
-        iconeStatut = Icons.cancel;
-        libelleStatut = 'Absent';
-        break;
-      case 'retard':
-        couleurStatut = const Color(0xFFF57C00);
-        iconeStatut = Icons.access_time;
-        libelleStatut = 'Retard';
-        break;
-      case 'excuse':
-        couleurStatut = Colors.purple.shade700;
-        iconeStatut = Icons.verified;
-        libelleStatut = 'Excusé';
-        break;
-      default:
-        couleurStatut = const Color(0xFF616161);
-        iconeStatut = Icons.help;
-        libelleStatut = statutActuel;
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-        leading: CircleAvatar(
-          backgroundColor: couleurStatut.withOpacity(0.14),
-          child: Text(
-            student.prenom.isNotEmpty ? student.prenom[0] : '?',
-            style: TextStyle(color: couleurStatut, fontWeight: FontWeight.bold),
-          ),
-        ),
-        title: Text(
-          student.nomComplet,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: cInk(context),
-          ),
-        ),
-        subtitle: Wrap(
-          spacing: 6,
-          children: [
-            Text(
-              student.matricule ?? student.groupe ?? '',
-              style: TextStyle(fontSize: 11, color: cInkSoft(context)),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: cNavy(context).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                methodeLabel,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w600,
-                  color: getInk(context),
-                ),
-              ),
-            ),
-          ],
-        ),
-        trailing: PopupMenuButton<String>(
-          onSelected: (newStatut) {
-            state.setPresence(
-              seanceId: seance.id,
-              etudiantId: student.id,
-              statut: newStatut,
-              methode: 'manuel',
-              checkedByHuman: true,
-            );
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'present',
-              child: Row(
-                children: [
-                  Icon(Icons.check_circle, color: Color(0xFF2E7D32), size: 18),
-                  SizedBox(width: 8),
-                  Text('Présent'),
-                ],
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'absent',
-              child: Row(
-                children: [
-                  Icon(Icons.cancel, color: Color(0xFFC62828), size: 18),
-                  SizedBox(width: 8),
-                  Text('Absent'),
-                ],
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'retard',
-              child: Row(
-                children: [
-                  Icon(Icons.access_time, color: Color(0xFFF57C00), size: 18),
-                  SizedBox(width: 8),
-                  Text('Retard'),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'excuse',
-              child: Row(
-                children: [
-                  Icon(Icons.verified, color: Colors.purple.shade700, size: 18),
-                  const SizedBox(width: 8),
-                  const Text('Excusé'),
-                ],
-              ),
-            ),
-          ],
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: couleurStatut.withOpacity(0.14),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: couleurStatut.withOpacity(0.3)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+    final s = presenceStyle(context, statutActuel);
+    // La carte ouvre la fiche étudiant ; le bouton de statut garde son propre menu.
+    return AppCard(
+      margin: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+      onTap: () =>
+          Navigator.pushNamed(context, '/student-detail', arguments: student),
+      child: Row(
+        children: [
+          InitialAvatar(name: student.nomComplet, size: 42),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(iconeStatut, color: couleurStatut, size: 15),
-                const SizedBox(width: 5),
                 Text(
-                  libelleStatut.toUpperCase(),
+                  student.nomComplet,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: couleurStatut,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w300,
+                    color: cInk(context),
                   ),
                 ),
-                const SizedBox(width: 2),
-                Icon(Icons.arrow_drop_down, color: couleurStatut, size: 16),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    student.matricule ?? student.groupe ?? '',
+                    methodeLabel,
+                  ].where((t) => t.isNotEmpty).join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: kMonoFont,
+                    fontSize: 11,
+                    letterSpacing: -0.2,
+                    fontWeight: FontWeight.w400,
+                    color: cInkSoft(context),
+                  ),
+                ),
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          PopupMenuButton<String>(
+            tooltip: 'Changer le statut',
+            borderRadius: BorderRadius.circular(12),
+            initialValue: statutActuel,
+            onSelected: (newStatut) {
+              state.setPresence(
+                seanceId: seance.id,
+                etudiantId: student.id,
+                statut: newStatut,
+                methode: 'manuel',
+                checkedByHuman: true,
+              );
+            },
+            itemBuilder: (ctx) => [
+              for (final k in _statuts)
+                PopupMenuItem(
+                  value: k,
+                  child: Text(presenceStyle(ctx, k).label),
+                ),
+            ],
+            // Bouton texte sans fond : icône de statut + libellé + chevron, zone tactile 48 dp.
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              alignment: Alignment.center,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(s.icon, color: s.color, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    s.label,
+                    style: TextStyle(
+                      fontFamily: kMonoFont,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
+                      color: cInk(context),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(AppIcons.caretDown, color: cInkSoft(context), size: 14),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmClose(
+    MockAppState state,
+    Seance seance,
+    int absents,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Fermer la séance ?'),
+        content: Text(
+          '$absents étudiant(s) absent(s) seront notifiés. '
+          'Cette action est définitive.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: cDangerSoft(ctx),
+              foregroundColor: cDanger(ctx),
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Fermer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    if (!mounted) return;
+    HapticFeedback.mediumImpact();
+    state.closeSession(seance.id);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Séance fermée. Les étudiants absents ont été notifiés.'),
+      ),
+    );
+  }
+
+  // Ligne cochable commune aux deux simulations : source + mini-anneau de confiance.
+  Widget _checkRow(
+    User student,
+    bool value,
+    String source,
+    double score,
+    ValueChanged<bool?> onChanged,
+  ) {
+    const mono = TextStyle(
+      fontFamily: kMonoFont,
+      fontSize: 12,
+      letterSpacing: -0.2,
+    );
+    return CheckboxListTile(
+      value: value,
+      onChanged: onChanged,
+      contentPadding: _h20,
+      secondary: InitialAvatar(name: student.nomComplet, size: 40),
+      title: Text(
+        student.nomComplet,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Row(
+        children: [
+          Flexible(
+            child: Text(
+              source,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: mono,
+            ),
+          ),
+          const SizedBox(width: 10),
+          RingMeter(
+            value: score,
+            size: 16,
+            stroke: 2.5,
+            semanticsLabel: 'Confiance',
+          ),
+          const SizedBox(width: 6),
+          Text('${(score * 100).round()}%', style: mono),
+        ],
+      ),
+    );
+  }
+
+  // Bouton de validation pleine largeur en bas des sheets (dernier ElevatedButton de l'arbre).
+  Widget _sheetButton(String label, VoidCallback? onPressed) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+        child: SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(onPressed: onPressed, child: Text(label)),
         ),
       ),
     );
@@ -618,8 +710,7 @@ class _SessionDetailsState extends State<SessionDetails> {
     List<User> students,
   ) {
     // Étudiants ayant consenti à la biométrie (Loi 09-08)
-    final optedInStudents =
-        students.where((s) => s.biometricConsent).toList();
+    final optedInStudents = students.where((s) => s.biometricConsent).toList();
 
     // Map des scores simulés par étudiant
     final Map<String, double> simulatedScores = {
@@ -634,170 +725,92 @@ class _SessionDetailsState extends State<SessionDetails> {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => DraggableScrollableSheet(
-          initialChildSize: 0.75,
-          minChildSize: 0.5,
-          maxChildSize: 0.92,
-          expand: false,
-          builder: (ctx, scrollCtrl) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: cGold(context).withValues(alpha: 0.25),
-                      child: Icon(Icons.camera_alt, color: cNavy(context)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Scan Facial (IA) — Simulation',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: cNavy(context),
-                            ),
-                          ),
-                          Text(
-                            '${optedInStudents.length} étudiant(s) avec consentement biométrique',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cInkSoft(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
+        builder: (ctx, setSheetState) {
+          final count = selected.values.where((v) => v).length;
+          return DraggableScrollableSheet(
+            initialChildSize: 0.75,
+            minChildSize: 0.5,
+            maxChildSize: 0.92,
+            expand: false,
+            builder: (ctx, scrollCtrl) => Column(
+              children: [
+                SheetHeader(
+                  title: 'Scan Facial (IA) — Simulation',
+                  subtitle:
+                      '${optedInStudents.length} étudiant(s) avec consentement biométrique',
+                  onClose: () => Navigator.pop(ctx),
                 ),
-              ),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: cNavy(context).withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.info_outline, size: 16, color: cNavy(context)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
+                const Padding(
+                  padding: _h20,
+                  child: InfoBanner(
+                    text:
                         'Validation enseignante obligatoire (checked_by_human = true). '
                         'Conforme CNDP n° 478-2013.',
-                        style: TextStyle(fontSize: 11, color: cNavy(context)),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: optedInStudents.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Aucun étudiant n\'a consenti à la biométrie dans cette classe.',
-                          style: TextStyle(color: cInkSoft(context)),
-                        ),
-                      )
-                    : ListView.builder(
-                        controller: scrollCtrl,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: optedInStudents.length,
-                        itemBuilder: (context, i) {
-                          final s = optedInStudents[i];
-                          final score = simulatedScores[s.id] ?? 0.95;
-                          final isChecked = selected[s.id] ?? false;
-                          return CheckboxListTile(
-                            value: isChecked,
-                            activeColor: kNavy,
-                            onChanged: (v) {
-                              setSheetState(
+                const SizedBox(height: 8),
+                Expanded(
+                  child: optedInStudents.isEmpty
+                      ? ListView(
+                          controller: scrollCtrl,
+                          children: const [
+                            EmptyStateWidget(
+                              title: 'Aucun consentement',
+                              description: 'Aucun étudiant n\'a consenti à la biométrie dans cette classe.',
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          controller: scrollCtrl,
+                          itemCount: optedInStudents.length,
+                          itemBuilder: (context, i) {
+                            final s = optedInStudents[i];
+                            final score = simulatedScores[s.id] ?? 0.95;
+                            return _checkRow(
+                              s,
+                              selected[s.id] ?? false,
+                              'Empreinte 128-D',
+                              score,
+                              (v) => setSheetState(
                                 () => selected[s.id] = v ?? false,
-                              );
-                            },
-                            title: Text(
-                              s.nomComplet,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
                               ),
-                            ),
-                            subtitle: Text(
-                              'Empreinte 128-D · Score de confiance : ${(score * 100).round()}%',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: kInkSoft,
-                              ),
-                            ),
-                            secondary: CircleAvatar(
-                              backgroundColor: const Color(0xFF2E7D32)
-                                  .withOpacity(0.14),
-                              child: const Icon(
-                                Icons.face,
-                                color: Color(0xFF2E7D32),
-                                size: 20,
+                            );
+                          },
+                        ),
+                ),
+                _sheetButton(
+                  'Valider $count visage(s)',
+                  count == 0
+                      ? null
+                      : () {
+                          final Map<String, double> validated = {};
+                          selected.forEach((id, isSel) {
+                            if (isSel) {
+                              validated[id] = simulatedScores[id] ?? 0.95;
+                            }
+                          });
+                          HapticFeedback.lightImpact();
+                          state.applyBatchPresences(
+                            seanceId: seance.id,
+                            validatedStudentScores: validated,
+                            methode: 'face',
+                            modelVersion: 'face_recognition-v1',
+                          );
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '${validated.length} étudiant(s) marqués présents via Scan Facial (IA).',
                               ),
                             ),
                           );
                         },
-                      ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: ElevatedButton.icon(
-                    onPressed: optedInStudents.isEmpty
-                        ? null
-                        : () {
-                            final Map<String, double> validated = {};
-                            selected.forEach((id, isSel) {
-                              if (isSel) {
-                                validated[id] = simulatedScores[id] ?? 0.95;
-                              }
-                            });
-                            state.applyBatchPresences(
-                              seanceId: seance.id,
-                              validatedStudentScores: validated,
-                              methode: 'face',
-                              modelVersion: 'face_recognition-v1',
-                            );
-                            Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  '${validated.length} étudiant(s) marqués présents via Scan Facial (IA).',
-                                ),
-                                backgroundColor: const Color(0xFF2E7D32),
-                              ),
-                            );
-                          },
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: Text(
-                      'Valider ${selected.values.where((v) => v).length} visage(s) (checked_by_human = true)',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -813,263 +826,240 @@ class _SessionDetailsState extends State<SessionDetails> {
         students[i].id: 0.88 + (i % 8) * 0.01,
     };
 
-    final Map<String, bool> selected = {
-      for (final s in students) s.id: true,
-    };
+    final Map<String, bool> selected = {for (final s in students) s.id: true};
+
+    final transcript = students
+        .take(3)
+        .map((s) => '« ${s.nomComplet} présent »')
+        .join(', ');
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => DraggableScrollableSheet(
-          initialChildSize: 0.75,
-          minChildSize: 0.5,
-          maxChildSize: 0.92,
-          expand: false,
-          builder: (ctx, scrollCtrl) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      backgroundColor: cNavy(context).withValues(alpha: 0.12),
-                      child: Icon(Icons.mic, color: cNavy(context)),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Appel Vocal (STT) — Simulation',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: cNavy(context),
-                            ),
-                          ),
-                          Text(
-                            'Reconnaissance vocale speech_to_text (Français)',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: cInkSoft(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
+        builder: (ctx, setSheetState) {
+          final count = selected.values.where((v) => v).length;
+          return DraggableScrollableSheet(
+            initialChildSize: 0.75,
+            minChildSize: 0.5,
+            maxChildSize: 0.92,
+            expand: false,
+            builder: (ctx, scrollCtrl) => Column(
+              children: [
+                SheetHeader(
+                  title: 'Appel Vocal (STT) — Simulation',
+                  subtitle: 'Reconnaissance vocale speech_to_text (Français)',
+                  onClose: () => Navigator.pop(ctx),
                 ),
-              ),
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.amber.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.amber.shade300),
+                Padding(
+                  padding: _h20,
+                  child: InfoBanner(text: 'Transcription : $transcript'),
                 ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.graphic_eq, size: 16, color: Colors.orange),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Transcription : « Salmane Elouzi présent », « Mohamed Aniss Hach présent », « Rayane Jaouhari présent »',
-                        style: TextStyle(fontSize: 11, color: kInk),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Expanded(
-                child: ListView.builder(
-                  controller: scrollCtrl,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: students.length,
-                  itemBuilder: (context, i) {
-                    final s = students[i];
-                    final score = simulatedScores[s.id] ?? 0.90;
-                    final isChecked = selected[s.id] ?? false;
-                    return CheckboxListTile(
-                      value: isChecked,
-                      activeColor: kNavy,
-                      onChanged: (v) {
-                        setSheetState(() => selected[s.id] = v ?? false);
-                      },
-                      title: Text(
-                        s.nomComplet,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                      subtitle: Text(
-                        'Réponse vocale détectée · Confiance STT : ${(score * 100).round()}%',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: kInkSoft,
-                        ),
-                      ),
-                      secondary: CircleAvatar(
-                        backgroundColor: kNavy.withOpacity(0.08),
-                        child: const Icon(Icons.mic, color: kNavy, size: 20),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 46,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      final Map<String, double> validated = {};
-                      selected.forEach((id, isSel) {
-                        if (isSel) {
-                          validated[id] = simulatedScores[id] ?? 0.90;
-                        }
-                      });
-                      state.applyBatchPresences(
-                        seanceId: seance.id,
-                        validatedStudentScores: validated,
-                        methode: 'voice',
-                      );
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${validated.length} réponse(s) vocale(s) validée(s).',
-                          ),
-                          backgroundColor: kNavy,
-                        ),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollCtrl,
+                    itemCount: students.length,
+                    itemBuilder: (context, i) {
+                      final s = students[i];
+                      final score = simulatedScores[s.id] ?? 0.90;
+                      return _checkRow(
+                        s,
+                        selected[s.id] ?? false,
+                        'Réponse vocale',
+                        score,
+                        (v) => setSheetState(() => selected[s.id] = v ?? false),
                       );
                     },
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: Text(
-                      'Valider ${selected.values.where((v) => v).length} réponse(s) vocale(s)',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
+                _sheetButton(
+                  'Valider $count réponse(s) vocale(s)',
+                  count == 0
+                      ? null
+                      : () {
+                          final Map<String, double> validated = {};
+                          selected.forEach((id, isSel) {
+                            if (isSel) {
+                              validated[id] = simulatedScores[id] ?? 0.90;
+                            }
+                          });
+                          HapticFeedback.lightImpact();
+                          state.applyBatchPresences(
+                            seanceId: seance.id,
+                            validatedStudentScores: validated,
+                            methode: 'voice',
+                          );
+                          Navigator.pop(ctx);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                '${validated.length} réponse(s) vocale(s) validée(s).',
+                              ),
+                            ),
+                          );
+                        },
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
 
   // Dialog Code QR
-  void _showQrDialog(
-    MockAppState state,
-    Seance seance,
-    List<User> students,
-  ) {
+  void _showQrDialog(MockAppState state, Seance seance, List<User> students) {
     String? selectedStudentId = students.isNotEmpty ? students.first.id : null;
 
     showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
+          scrollable: true,
           title: Text('Code QR — ${seance.titre}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 160,
-                height: 160,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: cNavy(context), width: 2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
+          content: SizedBox(
+            width: 320,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                  decoration: BoxDecoration(
+                    color: cSurfaceMuted(ctx),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: cLine(ctx)),
+                  ),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.qr_code_2, size: 100, color: cNavy(context)),
+                      Icon(AppIcons.qrCode, size: 148, color: cInk(ctx)),
                       const SizedBox(height: 4),
                       Text(
-                        'SEANCE_QR_S1',
+                        'SEANCE_QR_${seance.id.toUpperCase()}',
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: cInkSoft(context),
+                          fontFamily: kMonoFont,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w400,
+                          letterSpacing: -0.2,
+                          color: cInkSoft(ctx),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Les étudiants peuvent scanner ce code QR pour valider leur présence.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: cInkSoft(context)),
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<String>(
-                value: selectedStudentId,
-                decoration: const InputDecoration(
-                  labelText: 'Simuler le scan pour un étudiant',
-                  isDense: true,
+                const SizedBox(height: 16),
+                const Text(
+                  'Les étudiants peuvent scanner ce code QR pour valider leur présence.',
+                  textAlign: TextAlign.center,
                 ),
-                items: students
-                    .map(
-                      (s) => DropdownMenuItem(
+                const SizedBox(height: 16),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedStudentId,
+                  isExpanded: true,
+                  icon: const Icon(AppIcons.caretDown, size: 18),
+                  decoration: const InputDecoration(
+                    labelText: 'Simuler le scan pour un étudiant',
+                  ),
+                  items: [
+                    for (final s in students)
+                      DropdownMenuItem(
                         value: s.id,
-                        child: Text(s.nomComplet),
+                        child: Text(
+                          s.nomComplet,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                    )
-                    .toList(),
-                onChanged: (v) => setDialogState(() => selectedStudentId = v),
+                  ],
+                  onChanged: (v) => setDialogState(() => selectedStudentId = v),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Fermer'),
+            ),
+            if (selectedStudentId != null)
+              ElevatedButton(
+                // Compact pour que les deux actions tiennent sur une ligne à 360 dp.
+                style: ElevatedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
+                ),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  state.setPresence(
+                    seanceId: seance.id,
+                    etudiantId: selectedStudentId!,
+                    statut: 'present',
+                    methode: 'qr',
+                    checkedByHuman: true,
+                  );
+                  Navigator.pop(ctx);
+                  final s = state.userById(selectedStudentId!);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        'Présence QR enregistrée pour ${s?.nomComplet ?? 'l\'étudiant'}.',
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Simuler Scan'),
               ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Fermer'),
-          ),
-          if (selectedStudentId != null)
-            ElevatedButton.icon(
-              onPressed: () {
-                state.setPresence(
-                  seanceId: seance.id,
-                  etudiantId: selectedStudentId!,
-                  statut: 'present',
-                  methode: 'qr',
-                  checkedByHuman: true,
-                );
-                Navigator.pop(ctx);
-                final s = state.userById(selectedStudentId!);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Présence QR enregistrée pour ${s?.nomComplet ?? 'l\'étudiant'}.',
-                    ),
-                    backgroundColor: const Color(0xFF2E7D32),
-                  ),
-                );
-              },
-              icon: const Icon(Icons.qr_code_scanner, size: 18),
-              label: const Text('Simuler Scan'),
-            ),
-        ],
       ),
-    ),
     );
+  }
+}
+
+/// Bouton d'outil de pointage : icône au-dessus du libellé (deux lignes au besoin, tient sur 360 dp).
+class _ToolButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  final bool primary;
+
+  const _ToolButton({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.primary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const style = ButtonStyle(
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      ),
+    );
+    final child = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w400,
+            height: 1.2,
+          ),
+        ),
+      ],
+    );
+    return primary
+        ? ElevatedButton(onPressed: onPressed, style: style, child: child)
+        : OutlinedButton(onPressed: onPressed, style: style, child: child);
   }
 }

@@ -1,12 +1,18 @@
+library;
+
 /// Figure 5.3 — Détails d'un étudiant avec statistiques, méthodes et historique.
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../mock_data/demo_data.dart';
 import '../mock_data/mock_app_state.dart';
 import '../models/presence.dart';
 import '../models/user.dart';
-import '../utils/hex_color.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/app_icons.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/status_badge.dart';
+import '../widgets/ui.dart';
 
 class StudentDetail extends StatelessWidget {
   final User? etudiant;
@@ -17,51 +23,45 @@ class StudentDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<MockAppState>();
     final routeUser = ModalRoute.of(context)?.settings.arguments as User?;
-    final target = etudiant ??
+    final target =
+        etudiant ??
         routeUser ??
-        (state.etudiants.isNotEmpty ? state.etudiants.first : DemoData.etudiant1);
+        (state.etudiants.isNotEmpty
+            ? state.etudiants.first
+            : DemoData.etudiant1);
     final student = state.userById(target.id) ?? target;
 
     final presences = state.presencesForStudent(student.id);
     final taux = state.tauxPresenceForStudent(student.id);
-    final absences = state.absencesCountForStudent(student.id);
-    final retards = state.retardsCountForStudent(student.id);
+    final soft = Colors.white.withValues(alpha: 0.8);
+    final heroMeta = TextStyle(
+      fontFamily: kMonoFont,
+      fontSize: 12,
+      fontWeight: FontWeight.w400,
+      letterSpacing: -0.2,
+      color: soft,
+    );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Détail Étudiant'),
-        actions: [
-          IconButton(
-            tooltip: 'Déconnexion',
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              state.logout();
-              Navigator.pushReplacementNamed(context, '/login');
-            },
-          ),
-        ],
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Row(
+      appBar: AppBar(title: const Text('Détail Étudiant')),
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
+        children: [
+          HeroCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: cNavy(context).withValues(alpha: 0.15),
-                      child: Text(
-                        student.prenom.isNotEmpty ? student.prenom[0] : '?',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: cNavy(context),
-                        ),
-                      ),
+                    InitialAvatar(
+                      name: student.nomComplet,
+                      size: 64,
+                      onGradient: true,
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -70,307 +70,229 @@ class StudentDetail extends StatelessWidget {
                         children: [
                           Text(
                             student.nomComplet,
-                            style: TextStyle(
-                              fontSize: 19,
-                              fontWeight: FontWeight.bold,
-                              color: getInk(context),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w300,
+                              letterSpacing: -0.4,
+                              height: 1.15,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             student.email,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 13,
-                              color: getInkSoft(context),
+                              fontWeight: FontWeight.w400,
+                              color: Colors.white.withValues(alpha: 0.8),
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              if (student.groupe != null)
-                                _tag(
-                                  student.groupe!,
-                                  cGold(context).withValues(alpha: 0.18),
-                                  cNavy(context),
-                                ),
-                              if (student.matricule != null)
-                                _tag(
-                                  'Matricule: ${student.matricule}',
-                                  cNavy(context).withValues(alpha: 0.12),
-                                  cNavy(context),
-                                ),
-                              _tag(
-                                student.biometricConsent
-                                    ? 'Biométrie autorisée'
-                                    : 'Opt-out biométrique',
-                                (student.biometricConsent
-                                        ? Colors.green
-                                        : Colors.grey)
-                                    .withOpacity(0.14),
-                                student.biometricConsent
-                                    ? const Color(0xFF2E7D32)
-                                    : kInkSoft,
-                              ),
-                            ],
                           ),
                         ],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Statistiques de présence',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: getInk(context),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _statCercle(
-                    context,
-                    '${(taux * 100).round()}%',
-                    'Taux de présence',
-                    kNavy,
-                    Icons.check_circle,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _statCercle(
-                    context,
-                    '$absences',
-                    'Absences',
-                    const Color(0xFFC62828),
-                    Icons.cancel,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _statCercle(
-                    context,
-                    '$retards',
-                    'Retards',
-                    const Color(0xFFF57C00),
-                    Icons.access_time,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Progression globale',
-                  style: TextStyle(fontSize: 13, color: getInkSoft(context)),
-                ),
-                Text(
-                  '${presences.length} séance(s)',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: getInk(context),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
-                value: taux,
-                backgroundColor: kLine,
-                color: kNavy,
-                minHeight: 10,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Historique des séances',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: getInk(context),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (presences.isEmpty)
-              Text(
-                'Aucun enregistrement de présence.',
-                style: TextStyle(color: cInkSoft(context)),
-              )
-            else
-              ...presences.map((p) => _listePresence(context, state, p)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _tag(String text, Color bg, Color fg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: fg.withOpacity(0.25)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          color: fg,
-        ),
-      ),
-    );
-  }
-
-  Widget _statCercle(
-    BuildContext context,
-    String valeur,
-    String libelle,
-    Color couleur,
-    IconData icone,
-  ) {
-    final effectiveCouleur = (couleur == kNavy) ? cNavy(context) : couleur;
-    return Column(
-      children: [
-        Container(
-          width: 72,
-          height: 72,
-          decoration: BoxDecoration(
-            color: effectiveCouleur.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(36),
-            border: Border.all(color: effectiveCouleur.withValues(alpha: 0.35)),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icone, color: effectiveCouleur, size: 20),
-              const SizedBox(height: 4),
-              Text(
-                valeur,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: effectiveCouleur,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          libelle,
-          style: TextStyle(fontSize: 11, color: cInkSoft(context)),
-          textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-
-  Widget _listePresence(BuildContext context, MockAppState state, Presence p) {
-    final seance = state.seanceById(p.seanceId);
-    final statusColor = hexToColor(p.statutColorHex);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cSurface(context),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: cLine(context)),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: statusColor.withValues(alpha: 0.18),
-            child: Icon(
-              p.statut == 'present'
-                  ? Icons.check_circle
-                  : p.statut == 'absent'
-                      ? Icons.cancel
-                      : p.statut == 'excuse'
-                          ? Icons.verified
-                          : Icons.access_time,
-              color: statusColor,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  seance?.titre ?? p.seanceId,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: cInk(context),
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${p.timestamp.day}/${p.timestamp.month} · '
-                  '${p.timestamp.hour.toString().padLeft(2, '0')}:${p.timestamp.minute.toString().padLeft(2, '0')}',
-                  style: TextStyle(fontSize: 12, color: cInkSoft(context)),
-                ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
+                // Métadonnées : groupe (lien), matricule, consentement — espacées, sans séparateur
+                // qui resterait orphelin en début de ligne au retour à la ligne.
                 Wrap(
-                  spacing: 6,
+                  spacing: 14,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cNavy(context).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        p.methodeLibelle +
-                            (p.score != null
-                                ? ' · ${(p.score! * 100).round()}%'
-                                : ''),
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: cNavy(context),
-                        ),
-                      ),
+                    if (student.groupe != null)
+                      _groupLink(context, state, student.groupe!),
+                    if (student.matricule != null)
+                      Text('Matricule ${student.matricule}', style: heroMeta),
+                    Tag(
+                      label: student.biometricConsent
+                          ? 'Biométrie autorisée'
+                          : 'Opt-out biométrique',
+                      icon: student.biometricConsent
+                          ? AppIcons.userFocus
+                          : AppIcons.eyeSlash,
+                      color: student.biometricConsent ? kAccent : soft,
+                      textColor: soft,
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: statusColor.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              p.statutLibelle.toUpperCase(),
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.bold,
-                color: statusColor,
-              ),
+          const SizedBox(height: 24),
+          const SectionHeader(title: 'Statistiques de présence'),
+          const SizedBox(height: 12),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    RingMeter(
+                      value: taux,
+                      size: 88,
+                      stroke: 7,
+                      threshold: 0.75,
+                      semanticsLabel: 'Taux de présence',
+                      child: Text(
+                        '${(taux * 100).round()}%',
+                        style: TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w100,
+                          letterSpacing: -0.8,
+                          height: 1,
+                          color: cInk(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 20),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Taux de présence',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w300,
+                              color: cInk(context),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${presences.length} séance(s) · seuil 75 %',
+                            style: TextStyle(
+                              fontFamily: kMonoFont,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w400,
+                              letterSpacing: -0.2,
+                              color: cInkSoft(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                PresenceBreakdown(
+                  counts: {
+                    for (final k in ['present', 'absent', 'retard', 'excuse'])
+                      k: presences.where((p) => p.statut == k).length,
+                  },
+                  labels: const {
+                    'present': 'présence',
+                    'absent': 'absence',
+                    'retard': 'retard',
+                    'excuse': 'excusée',
+                  },
+                ),
+              ],
             ),
           ),
+          const SizedBox(height: 24),
+          const SectionHeader(title: 'Historique des séances'),
+          const SizedBox(height: 12),
+          if (presences.isEmpty)
+            const EmptyStateWidget(
+              title: 'Aucune présence',
+              description:
+                  'Aucun enregistrement de présence pour cet étudiant.',
+            )
+          else
+            for (final p in presences) _presenceTile(context, state, p),
+        ],
+      ),
+    );
+  }
+
+  /// Groupe en lien souligné vers la fiche classe (texte seul si aucune classe ne porte ce nom).
+  Widget _groupLink(BuildContext context, MockAppState state, String groupe) {
+    final classe = state.classes.where((c) => c.nom == groupe).firstOrNull;
+    final soft = Colors.white.withValues(alpha: 0.8);
+    final text = Text(
+      groupe,
+      style: TextStyle(
+        fontFamily: kMonoFont,
+        fontSize: 12,
+        fontWeight: FontWeight.w400,
+        letterSpacing: -0.2,
+        color: classe == null ? soft : Colors.white,
+        decoration: classe == null ? null : TextDecoration.underline,
+        decorationColor: Colors.white.withValues(alpha: 0.4),
+      ),
+    );
+    if (classe == null) return text;
+    return Tooltip(
+      message: 'Voir la classe',
+      // Material transparent : sinon l'ondulation est peinte sous l'aplat navy.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () =>
+              Navigator.pushNamed(context, '/class-detail', arguments: classe),
+          // Texte ~15 dp ; la boîte porte la zone tactile à 48 dp.
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Align(widthFactor: 1, child: text),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _presenceTile(BuildContext context, MockAppState state, Presence p) {
+    final seance = state.seanceById(p.seanceId);
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      onTap: seance == null
+          ? null
+          : () => Navigator.pushNamed(
+              context,
+              '/session-details',
+              arguments: seance,
+            ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  seance?.titre ?? p.seanceId,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w300,
+                    color: cInk(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  [
+                    fmtDateTime(p.timestamp),
+                    p.methodeLibelle,
+                    if (p.score != null) '${(p.score! * 100).round()}%',
+                  ].join(' · '),
+                  style: TextStyle(
+                    fontFamily: kMonoFont,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: -0.2,
+                    color: cInkSoft(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          StatusBadge(statut: p.statut, isCompact: true),
         ],
       ),
     );

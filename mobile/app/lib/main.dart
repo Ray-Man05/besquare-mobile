@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'mock_data/mock_app_state.dart';
+import 'models/classe.dart';
 import 'models/seance.dart';
 import 'models/user.dart';
 import 'screens/admin_dashboard.dart';
+import 'screens/class_detail.dart';
 import 'screens/login_screen.dart';
 import 'screens/session_details.dart';
 import 'screens/session_history.dart';
 import 'screens/student_detail.dart';
 import 'screens/student_home.dart';
 import 'screens/teacher_dashboard.dart';
+import 'screens/teacher_detail.dart';
 import 'widgets/app_theme.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 import 'screens/settings_screen.dart';
 
 void main() {
@@ -28,68 +31,18 @@ class SmartAbsenceApp extends StatelessWidget {
     return ChangeNotifierProvider<MockAppState>(
       create: (_) => mockState ?? MockAppState(),
       builder: (context, _) => MaterialApp(
-        title: 'Gestion des Absences',
+        title: 'BeSquare',
         debugShowCheckedModeBanner: false,
-        theme: appTheme,
-        darkTheme: ThemeData.dark().copyWith(
-          colorScheme: const ColorScheme.dark(
-            primary: kNavyDark,
-            secondary: kGoldDark,
-            surface: kSurfaceDark,
-            onSurface: kInkDark,
-          ),
-          scaffoldBackgroundColor: kBackgroundDark,
-          cardTheme: const CardThemeData(
-            color: kSurfaceDark,
-            elevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(8)),
-              side: BorderSide(color: kLineDark),
-            ),
-          ),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: kBackgroundDark,
-            foregroundColor: kInkDark,
-            elevation: 0,
-            centerTitle: true,
-          ),
-          inputDecorationTheme: InputDecorationTheme(
-            filled: true,
-            fillColor: kSurfaceDark,
-            border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: kLineDark),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: kLineDark),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: kGoldDark, width: 2),
-            ),
-            labelStyle: const TextStyle(color: kInkSoftDark),
-          ),
-          elevatedButtonTheme: ElevatedButtonThemeData(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: kNavyDark,
-              foregroundColor: const Color(0xFF0F172A),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-            ),
-          ),
-          outlinedButtonTheme: OutlinedButtonThemeData(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: kNavyDark,
-              side: const BorderSide(color: kNavyDark),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 24),
-            ),
-          ),
-        ),
-        themeMode: Provider.of<MockAppState>(context).isDarkMode
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
+        themeMode: context.watch<MockAppState>().isDarkMode
             ? ThemeMode.dark
             : ThemeMode.light,
+        // Respecte la taille de texte système, plafonnée pour ne pas casser les mises en page.
+        builder: (context, child) => MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          child: child!,
+        ),
         initialRoute: '/login',
         routes: {
           '/login': (context) => const LoginScreen(),
@@ -111,6 +64,20 @@ class SmartAbsenceApp extends StatelessWidget {
             final student = settings.arguments as User?;
             return MaterialPageRoute(
               builder: (context) => StudentDetail(etudiant: student),
+              settings: settings,
+            );
+          }
+          if (settings.name == '/class-detail') {
+            return MaterialPageRoute(
+              builder: (context) =>
+                  ClassDetail(classe: settings.arguments as Classe),
+              settings: settings,
+            );
+          }
+          if (settings.name == '/teacher-detail') {
+            return MaterialPageRoute(
+              builder: (context) =>
+                  TeacherDetail(prof: settings.arguments as User),
               settings: settings,
             );
           }

@@ -19,6 +19,7 @@ import 'package:smart_absence/screens/student_detail.dart';
 import 'package:smart_absence/screens/student_home.dart';
 import 'package:smart_absence/screens/teacher_dashboard.dart';
 import 'package:smart_absence/screens/admin_dashboard.dart';
+import 'package:smart_absence/widgets/app_icons.dart';
 
 /// Wrapper that provides full routing & MockAppState for standalone screen tests.
 Widget withRoutes(Widget child, {MockAppState? mockState}) {
@@ -56,79 +57,68 @@ Widget withRoutes(Widget child, {MockAppState? mockState}) {
 }
 
 void main() {
-  group('LoginScreen — all roles', () {
-    testWidgets('shows role selection buttons and quick fill chips', (WidgetTester tester) async {
+  group('LoginScreen — role comes from the account', () {
+    Future<void> signIn(WidgetTester tester, String email) async {
       tester.view.physicalSize = const Size(800, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
+      await tester.pumpWidget(const SmartAbsenceApp());
+      await tester.enterText(find.byType(TextField).at(0), email);
+      await tester.enterText(find.byType(TextField).at(1), 'demo1234');
+      await tester.tap(find.text('Se connecter'));
+      await tester.pumpAndSettle(const Duration(seconds: 2));
+    }
+
+    testWidgets('shows only the credential form', (WidgetTester tester) async {
       await tester.pumpWidget(const SmartAbsenceApp());
 
       expect(find.text('Connexion'), findsOneWidget);
-      expect(find.text('Admin'), findsOneWidget);
-      expect(find.text('Enseignant'), findsOneWidget);
-      expect(find.text('Étudiant'), findsOneWidget);
-      expect(find.text('Démo Admin'), findsOneWidget);
-      expect(find.text('Démo Prof'), findsOneWidget);
-      expect(find.text('Démo Étudiant'), findsOneWidget);
+      expect(find.text('Email'), findsOneWidget);
+      expect(find.text('Mot de passe'), findsOneWidget);
+      expect(find.text('Se connecter'), findsOneWidget);
+      expect(find.text('Démo Admin'), findsNothing);
+      expect(find.text('Rôle'), findsNothing);
     });
 
-    testWidgets('quick fill Admin navigates to admin dashboard', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(const SmartAbsenceApp());
-
-      await tester.tap(find.text('Démo Admin'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Se connecter'));
-      await tester.tap(find.text('Se connecter'), warnIfMissed: false);
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-
+    testWidgets('admin account opens the admin dashboard', (
+      WidgetTester tester,
+    ) async {
+      await signIn(tester, 'admin@example.ma');
       expect(find.text('Administration'), findsOneWidget);
-      expect(find.text('Utilisateurs').first, findsOneWidget);
     });
 
-    testWidgets('quick fill Prof navigates to teacher dashboard', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(const SmartAbsenceApp());
-
-      await tester.tap(find.text('Démo Prof'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Se connecter'));
-      await tester.tap(find.text('Se connecter'), warnIfMissed: false);
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-
+    testWidgets('teacher account opens the teacher dashboard', (
+      WidgetTester tester,
+    ) async {
+      await signIn(tester, 'prof@example.ma');
       expect(find.text('Espace Enseignant'), findsOneWidget);
     });
 
-    testWidgets('quick fill Étudiant navigates to student home', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(const SmartAbsenceApp());
-
-      await tester.tap(find.text('Démo Étudiant'));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Se connecter'));
-      await tester.tap(find.text('Se connecter'), warnIfMissed: false);
-      await tester.pumpAndSettle(const Duration(seconds: 2));
-
+    testWidgets('student account opens student home', (
+      WidgetTester tester,
+    ) async {
+      await signIn(tester, ' Salmane@Example.ma ');
       expect(find.text('Mon Espace Étudiant'), findsOneWidget);
       expect(find.text('Bonjour, Salmane'), findsOneWidget);
+    });
+
+    testWidgets('unknown email stays on login with an error', (
+      WidgetTester tester,
+    ) async {
+      await signIn(tester, 'inconnu@example.ma');
+      expect(find.text('Connexion'), findsOneWidget);
+      expect(
+        find.text('Aucun compte ne correspond à cet email.'),
+        findsOneWidget,
+      );
     });
   });
 
   group('TeacherDashboard', () {
-    testWidgets('displays dashboard tabs and active session', (WidgetTester tester) async {
+    testWidgets('displays dashboard tabs and active session', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(withRoutes(const TeacherDashboard()));
 
       expect(find.text('Espace Enseignant'), findsOneWidget);
@@ -146,14 +136,16 @@ void main() {
       expect(find.text('Salmane Elouzi'), findsOneWidget);
 
       // Switch to Réclamations tab
-      await tester.tap(find.byIcon(Icons.rate_review_outlined).last);
+      await tester.tap(find.byIcon(AppIcons.chatCircleText).last);
       await tester.pumpAndSettle();
       expect(find.text('Réclamations').first, findsOneWidget);
     });
   });
 
   group('SessionDetails', () {
-    testWidgets('displays session details with live KPIs and pointage tools', (WidgetTester tester) async {
+    testWidgets('displays session details with live KPIs and pointage tools', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(withRoutes(const SessionDetails()));
 
       expect(find.text('TD Algèbre').first, findsOneWidget);
@@ -163,7 +155,9 @@ void main() {
       expect(find.text('Salmane Elouzi').first, findsOneWidget);
     });
 
-    testWidgets('opens facial scan sheet and validates candidate', (WidgetTester tester) async {
+    testWidgets('opens facial scan sheet and validates candidate', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(withRoutes(const SessionDetails()));
 
       await tester.tap(find.text('Scan Facial (IA)'));
@@ -178,7 +172,9 @@ void main() {
   });
 
   group('StudentHome', () {
-    testWidgets('displays student tabs, presences, reclamations and alertes', (WidgetTester tester) async {
+    testWidgets('displays student tabs, presences, reclamations and alertes', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(withRoutes(const StudentHome()));
 
       expect(find.text('Mon Espace Étudiant'), findsOneWidget);
@@ -220,7 +216,9 @@ void main() {
   });
 
   group('AdminDashboard', () {
-    testWidgets('displays admin overview, users and classes', (WidgetTester tester) async {
+    testWidgets('displays admin overview, users and classes', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(withRoutes(const AdminDashboard()));
 
       expect(find.text('Administration'), findsOneWidget);
@@ -336,8 +334,9 @@ void main() {
       final initialPending = state.pendingReclamationsCount;
       expect(initialPending, greaterThanOrEqualTo(1));
 
-      final firstPending =
-          state.reclamations.firstWhere((r) => r.statut == 'pending');
+      final firstPending = state.reclamations.firstWhere(
+        (r) => r.statut == 'pending',
+      );
       state.acceptReclamation(firstPending.id, 'u1');
 
       expect(state.pendingReclamationsCount, initialPending - 1);

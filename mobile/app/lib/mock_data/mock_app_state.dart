@@ -1,5 +1,8 @@
 /// État réactif partagé en mémoire pour la démonstration multi-rôles (Semaine 1).
+library;
+
 import 'package:flutter/foundation.dart';
+
 import '../models/app_notification.dart';
 import '../models/classe.dart';
 import '../models/presence.dart';
@@ -28,15 +31,14 @@ class MockAppState extends ChangeNotifier {
   User? _currentUser;
 
   MockAppState()
-      : _users = DemoData.allUsers.map((u) => u.copyWith()).toList(),
-        _classes = DemoData.classes.map((c) => c.copyWith()).toList(),
-        _seances = DemoData.seancesProf.map((s) => s.copyWith()).toList(),
-        _presences =
-            DemoData.presencesInitiales.map((p) => p.copyWith()).toList(),
-        _reclamations =
-            DemoData.reclamations.map((r) => r.copyWith()).toList(),
-        _notifications =
-            DemoData.notifications.map((n) => n.copyWith()).toList();
+    : _users = DemoData.allUsers.map((u) => u.copyWith()).toList(),
+      _classes = DemoData.classes.map((c) => c.copyWith()).toList(),
+      _seances = DemoData.seancesProf.map((s) => s.copyWith()).toList(),
+      _presences = DemoData.presencesInitiales
+          .map((p) => p.copyWith())
+          .toList(),
+      _reclamations = DemoData.reclamations.map((r) => r.copyWith()).toList(),
+      _notifications = DemoData.notifications.map((n) => n.copyWith()).toList();
 
   // Getters lecture seule
   List<User> get users => List.unmodifiable(_users);
@@ -73,27 +75,17 @@ class MockAppState extends ChangeNotifier {
     return null;
   }
 
-  // Authentification simulée
-  User login(String email, String role) {
+  // Authentification simulée : le compte (et donc son rôle) est retrouvé par email.
+  User? login(String email) {
     final normalized = email.trim().toLowerCase();
-    User? match;
     for (final u in _users) {
-      if (u.email.toLowerCase() == normalized && u.role == role) {
-        match = u;
-        break;
+      if (u.email.toLowerCase() == normalized) {
+        _currentUser = u;
+        notifyListeners();
+        return u;
       }
     }
-    match ??= _users.firstWhere(
-      (u) => u.role == role,
-      orElse: () {
-        if (role == 'admin') return DemoData.admin1;
-        if (role == 'prof') return DemoData.profBourkoukou;
-        return DemoData.etudiant1;
-      },
-    );
-    _currentUser = match;
-    notifyListeners();
-    return match;
+    return null;
   }
 
   void setCurrentUser(User? user) {
@@ -142,28 +134,40 @@ class MockAppState extends ChangeNotifier {
       biometricConsent: biometricConsent,
     );
     _users.add(newUser);
-    if (role == 'etudiant' && groupe != null) {
-      for (int i = 0; i < _classes.length; i++) {
-        if (_classes[i].nom == groupe &&
-            !_classes[i].studentIds.contains(newUser.id)) {
-          _classes[i] = _classes[i].copyWith(
-            studentIds: [..._classes[i].studentIds, newUser.id],
-          );
-        }
-      }
-    }
+    _syncMembership(newUser);
     notifyListeners();
     return newUser;
   }
 
   void updateUser(User updated) {
     final idx = _users.indexWhere((u) => u.id == updated.id);
-    if (idx != -1) {
-      _users[idx] = updated;
-      if (_currentUser?.id == updated.id) {
-        _currentUser = updated;
-      }
-      notifyListeners();
+    if (idx == -1) return;
+    // Only students carry a groupe (same rule as addUser).
+    final user = updated.role == 'etudiant'
+        ? updated
+        : updated.copyWith(clearGroupe: true);
+    _users[idx] = user;
+    _syncMembership(user);
+    if (_currentUser?.id == user.id) {
+      _currentUser = user;
+    }
+    notifyListeners();
+  }
+
+  // Membership follows User.groupe (joined on Classe.nom): a student sits in
+  // exactly the class its groupe names, and only profs stay in profIds.
+  void _syncMembership(User u) {
+    final groupe = u.role == 'etudiant' ? u.groupe : null;
+    for (int i = 0; i < _classes.length; i++) {
+      final c = _classes[i];
+      final studentIds = c.studentIds.where((id) => id != u.id).toList();
+      if (c.nom == groupe) studentIds.add(u.id);
+      _classes[i] = c.copyWith(
+        studentIds: studentIds,
+        profIds: u.role == 'prof'
+            ? null
+            : c.profIds.where((id) => id != u.id).toList(),
+      );
     }
   }
 
@@ -178,6 +182,17 @@ class MockAppState extends ChangeNotifier {
         );
       }
     }
+    // Drop the user's own records; séances of a deleted prof stay as history.
+    final recIds = _reclamations
+        .where((r) => r.etudiantId == userId)
+        .map((r) => r.id)
+        .toSet();
+    _reclamations.removeWhere((r) => r.etudiantId == userId);
+    _presences.removeWhere((p) => p.etudiantId == userId);
+    _notifications.removeWhere(
+      (n) => n.userId == userId || recIds.contains(n.entityId),
+    );
+    if (_currentUser?.id == userId) _currentUser = null;
     notifyListeners();
   }
 
@@ -188,17 +203,24 @@ class MockAppState extends ChangeNotifier {
     List<String> profIds = const [],
     List<String> studentIds = const [],
   }) {
+    final cleanNom = nom.trim();
+    final cleanCode = code.trim().toUpperCase();
+    // nom is the join key with User.groupe, so nom and code stay unique:
+    // a collision returns the existing class unchanged.
+    for (final c in _classes) {
+      if (c.nom == cleanNom || c.code == cleanCode) return c;
+    }
     final created = Classe(
       id: 'cl_${DateTime.now().microsecondsSinceEpoch}',
-      nom: nom.trim(),
-      code: code.trim().toUpperCase(),
+      nom: cleanNom,
+      code: cleanCode,
       profIds: List<String>.from(profIds),
-      studentIds: List<String>.from(studentIds),
       createdAt: DateTime.now(),
     );
     _classes.add(created);
-    notifyListeners();
-    return created;
+    // Initial students go through the roster logic so groupe stays in sync.
+    updateClassRoster(created.id, studentIds: studentIds);
+    return classById(created.id)!;
   }
 
   void updateClassRoster(
@@ -207,21 +229,26 @@ class MockAppState extends ChangeNotifier {
     List<String>? profIds,
   }) {
     final idx = _classes.indexWhere((c) => c.id == classId);
-    if (idx != -1) {
-      final updated = _classes[idx].copyWith(
-        studentIds: List<String>.from(studentIds),
-        profIds: profIds != null ? List<String>.from(profIds) : null,
+    if (idx == -1) return;
+    final nom = _classes[idx].nom;
+    if (profIds != null) {
+      _classes[idx] = _classes[idx].copyWith(
+        profIds: List<String>.from(profIds),
       );
-      _classes[idx] = updated;
-      // Met à jour le groupe des étudiants affectés
-      for (int i = 0; i < _users.length; i++) {
-        if (_users[i].role == 'etudiant' &&
-            studentIds.contains(_users[i].id)) {
-          _users[i] = _users[i].copyWith(groupe: updated.nom);
-        }
-      }
-      notifyListeners();
     }
+    // groupe follows the roster (removed students lose it), then membership
+    // follows groupe, which also pulls added students out of their old class.
+    for (int i = 0; i < _users.length; i++) {
+      final u = _users[i];
+      if (u.role != 'etudiant') continue;
+      if (studentIds.contains(u.id)) {
+        _users[i] = u.copyWith(groupe: nom);
+      } else if (u.groupe == nom) {
+        _users[i] = u.copyWith(clearGroupe: true);
+      }
+      _syncMembership(_users[i]);
+    }
+    notifyListeners();
   }
 
   // Gestion Enseignant — Séances & Présences
@@ -240,7 +267,7 @@ class MockAppState extends ChangeNotifier {
 
   List<User> studentsInClass(String classId) {
     final c = classById(classId);
-    if (c == null) return etudiants;
+    if (c == null) return [];
     return _users
         .where((u) => u.role == 'etudiant' && c.studentIds.contains(u.id))
         .toList();
@@ -266,6 +293,11 @@ class MockAppState extends ChangeNotifier {
     String? salle,
     bool ouverteJusquaArret = false,
   }) {
+    // One open séance per prof: starting a new one closes the previous ones.
+    final stillOpen = _seances.where((s) => s.profId == profId && s.estOuverte);
+    for (final s in stillOpen.toList()) {
+      closeSession(s.id);
+    }
     final now = DateTime.now();
     final created = Seance(
       id: 's_${now.microsecondsSinceEpoch}',
@@ -440,8 +472,7 @@ class MockAppState extends ChangeNotifier {
 
   // Réclamations
   List<Reclamation> reclamationsForStudent(String studentId) {
-    final list =
-        _reclamations.where((r) => r.etudiantId == studentId).toList();
+    final list = _reclamations.where((r) => r.etudiantId == studentId).toList();
     list.sort((a, b) => b.dateReclamation.compareTo(a.dateReclamation));
     return list;
   }
@@ -452,6 +483,14 @@ class MockAppState extends ChangeNotifier {
     required String raison,
     required String text,
   }) {
+    // One pending réclamation per (student, séance): resubmitting returns it.
+    for (final r in _reclamations) {
+      if (r.etudiantId == etudiantId &&
+          r.seanceId == seanceId &&
+          r.statut == 'pending') {
+        return r;
+      }
+    }
     final now = DateTime.now();
     final rec = Reclamation(
       id: 'r_${now.microsecondsSinceEpoch}',
@@ -492,7 +531,8 @@ class MockAppState extends ChangeNotifier {
     String reviewReason = 'Réclamation acceptée — présence corrigée.',
   }) {
     final idx = _reclamations.indexWhere((r) => r.id == reclamationId);
-    if (idx == -1) return;
+    // Only pending réclamations can be reviewed (no repeated side effects).
+    if (idx == -1 || _reclamations[idx].statut != 'pending') return;
     final now = DateTime.now();
     final updated = _reclamations[idx].copyWith(
       statut: 'accepted',
@@ -535,7 +575,7 @@ class MockAppState extends ChangeNotifier {
     required String reviewReason,
   }) {
     final idx = _reclamations.indexWhere((r) => r.id == reclamationId);
-    if (idx == -1) return;
+    if (idx == -1 || _reclamations[idx].statut != 'pending') return;
     final now = DateTime.now();
     final updated = _reclamations[idx].copyWith(
       statut: 'rejected',
@@ -573,9 +613,7 @@ class MockAppState extends ChangeNotifier {
   }
 
   int unreadNotificationsCount(String userId) {
-    return _notifications
-        .where((n) => n.userId == userId && !n.read)
-        .length;
+    return _notifications.where((n) => n.userId == userId && !n.read).length;
   }
 
   void markNotificationRead(String notificationId) {

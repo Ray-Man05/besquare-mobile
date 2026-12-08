@@ -1,4 +1,6 @@
 /// Données de démonstration pour la semaine 1 (pas de réseau, pas de Firebase).
+library;
+
 import '../models/app_notification.dart';
 import '../models/classe.dart';
 import '../models/presence.dart';
@@ -148,14 +150,6 @@ class DemoData {
   static const String classeL3Info = 'cl1';
   static const String classeL3Math = 'cl2';
 
-  static final List<String> classeL3InfoEtudiants = [
-    'e1',
-    'e2',
-    'e3',
-    'e4',
-    'e5',
-  ];
-
   static final DateTime now = DateTime.now();
 
   static final List<Classe> classes = [
@@ -246,12 +240,6 @@ class DemoData {
     seanceHist2,
     seanceHist3,
   ];
-  static final List<Seance> seancesHistorique = [
-    seanceFermee,
-    seanceHist3,
-    seanceHist1,
-    seanceHist2,
-  ];
 
   // Présences multi-séances
   static final List<Presence> presencesInitiales = [
@@ -339,7 +327,7 @@ class DemoData {
       id: 'p_s2_e4',
       etudiantId: 'e4',
       seanceId: 's2',
-      statut: 'retard',
+      statut: 'present', // corrigé par la réclamation r2 (acceptée)
       methode: 'manuel',
       timestamp: DateTime(now.year, now.month, now.day - 1, 10, 25),
       checkedByHuman: true,
@@ -488,17 +476,13 @@ class DemoData {
     ),
   ];
 
-  // Alias rétrocompatible
-  static List<Presence> get presencesSeanceFermee => presencesInitiales;
-
   // Réclamations
   static final List<Reclamation> reclamations = [
     Reclamation(
       id: 'r1',
       etudiantId: 'e2',
       seanceId: 's2',
-      text:
-          'J\'étais présent à la séance de programmation mais le professeur m\'a oublié.',
+      text: 'J\'étais présent à la séance de programmation mais le professeur m\'a oublié.',
       raison: 'Oubli du professeur',
       statut: 'pending',
       dateReclamation: DateTime(now.year, now.month, now.day - 1, 15, 30),
@@ -510,9 +494,9 @@ class DemoData {
       text: 'J\'avais un retard justifié par un rendez-vous médical.',
       raison: 'Retard justifié',
       statut: 'accepted',
-      dateReclamation: DateTime(now.year, now.month, now.day - 2, 9, 15),
+      dateReclamation: DateTime(now.year, now.month, now.day - 1, 13, 15),
       reviewedBy: 'u1',
-      reviewedAt: DateTime(now.year, now.month, now.day - 2, 14, 0),
+      reviewedAt: DateTime(now.year, now.month, now.day - 1, 17, 0),
       reviewReason: 'Justificatif médical accepté.',
     ),
     Reclamation(
@@ -536,8 +520,7 @@ class DemoData {
       userId: 'e1',
       type: 'absence',
       title: 'Absence enregistrée — TD Statistiques',
-      body:
-          'Vous avez été marqué absent lors de la séance TD Statistiques. Vous pouvez déposer une réclamation si besoin.',
+      body: 'Vous avez été marqué absent lors de la séance TD Statistiques. Vous pouvez déposer une réclamation si besoin.',
       entityId: 's3',
       read: false,
       createdAt: DateTime(now.year, now.month, now.day - 3, 16, 5),
@@ -547,8 +530,7 @@ class DemoData {
       userId: 'e1',
       type: 'decision',
       title: 'Réclamation acceptée',
-      body:
-          'Votre réclamation pour TP Bases de Données a été acceptée par Prof. Omar Bourkoukou.',
+      body: 'Votre réclamation pour TP Bases de Données a été acceptée par Prof. Omar Bourkoukou.',
       entityId: 'r3',
       read: true,
       createdAt: DateTime(now.year, now.month, now.day - 4, 16, 5),
@@ -574,28 +556,4 @@ class DemoData {
       createdAt: DateTime(now.year, now.month, now.day - 1, 15, 31),
     ),
   ];
-
-  /// Taux de présence pour un étudiant (démo statique).
-  static double tauxPresence(String etudiantId) {
-    final records =
-        presencesInitiales.where((p) => p.etudiantId == etudiantId).toList();
-    if (records.isEmpty) return 0.0;
-    final presents =
-        records.where((p) => p.statut == 'present' || p.statut == 'excuse').length;
-    return presents / records.length;
-  }
-
-  /// Nombre d'absences pour un étudiant (démo statique).
-  static int nbAbsences(String etudiantId) {
-    return presencesInitiales
-        .where((p) => p.etudiantId == etudiantId && p.statut == 'absent')
-        .length;
-  }
-
-  /// Nombre de retards pour un étudiant (démo statique).
-  static int nbRetards(String etudiantId) {
-    return presencesInitiales
-        .where((p) => p.etudiantId == etudiantId && p.statut == 'retard')
-        .length;
-  }
 }

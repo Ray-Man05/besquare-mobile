@@ -1,76 +1,80 @@
 library;
 
-/// Carte KPI réutilisable avec icône, valeur et sous-titre.
+/// Carte KPI : grande valeur, titre et sous-titre.
 import 'package:flutter/material.dart';
+
 import 'app_theme.dart';
+import 'ui.dart';
 
 class KpiCard extends StatelessWidget {
   final String title;
   final String value;
   final String subtitle;
-  final IconData icon;
-  final Color color;
   final VoidCallback? onTap;
+
+  /// Ratio 0–1 affiché en anneau à droite de la valeur (couleur selon le seuil de 75 %).
+  final double? ring;
 
   const KpiCard({
     super.key,
     required this.title,
     required this.value,
     required this.subtitle,
-    required this.icon,
-    required this.color,
     this.onTap,
+    this.ring,
   });
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = (color == kNavy) ? cNavy(context) : color;
-
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Icon(icon, color: effectiveColor, size: 20),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      title,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: cInkSoft(context),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+              Expanded(
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w100,
+                    letterSpacing: -0.5,
+                    height: 1,
+                    color: cInk(context),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: effectiveColor,
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 11, color: cInkSoft(context)),
-              ),
+              if (ring != null) RingMeter(value: ring!, size: 28, stroke: 3.5),
             ],
           ),
-        ),
+          const SizedBox(height: 6),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w400,
+              color: cInk(context),
+            ),
+          ),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontFamily: kMonoFont,
+              fontSize: 11,
+              fontWeight: FontWeight.w400,
+              color: cInkSoft(context),
+            ),
+          ),
+        ],
       ),
     );
   }

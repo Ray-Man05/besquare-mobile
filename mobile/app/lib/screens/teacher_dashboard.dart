@@ -1,15 +1,20 @@
-/// Figure 5.2 — Dashboard enseignant totalement repensé et garanti sans overflow.
+library;
+
+/// Figure 5.2 — Tableau de bord enseignant : séance en cours, séances, étudiants, réclamations.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../mock_data/demo_data.dart';
 import '../mock_data/mock_app_state.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
 import '../models/user.dart';
 import '../widgets/app_theme.dart';
-import '../widgets/kpi_card.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import '../widgets/ui.dart';
+import '../widgets/app_icons.dart';
 
 class TeacherDashboard extends StatefulWidget {
   const TeacherDashboard({super.key});
@@ -29,56 +34,58 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   Widget build(BuildContext context) {
     final state = context.watch<MockAppState>();
     final routeUser = ModalRoute.of(context)?.settings.arguments as User?;
-    final prof = (state.currentUser?.role == 'prof'
-            ? state.currentUser
-            : routeUser) ??
+    final prof =
+        (state.currentUser?.role == 'prof' ? state.currentUser : routeUser) ??
         DemoData.profBourkoukou;
 
-    final pendingCount = state.pendingReclamationsCount;
+    // Uniquement les réclamations portant sur les séances de cet enseignant.
+    final reclamations = state.reclamations
+        .where((r) => state.seanceById(r.seanceId)?.profId == prof.id)
+        .toList();
+    final pendingCount = reclamations
+        .where((r) => r.statut == 'pending')
+        .length;
+
+    Widget reclamationsIcon(IconData icon) => Badge(
+      isLabelVisible: pendingCount > 0,
+      label: Text('$pendingCount'),
+      child: Icon(icon),
+    );
 
     return Scaffold(
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: kGold.withOpacity(0.2),
-                shape: BoxShape.circle,
-              ),
-              child: SvgPicture.asset('assets/icons/custom_icon.svg', color: kGold, width: 20, height: 20),
-            ),
-            const SizedBox(width: 8),
-            const Text(
-              'Espace Enseignant',
-              style: TextStyle(
-                fontFamily: 'Georgia',
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
+        // Réduit le titre au lieu de le tronquer sur les écrans de 360 dp.
+        title: const FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('Espace Enseignant'),
         ),
         actions: [
-          IconButton(
+          HeaderIconButton(
+            icon: AppIcons.clockCounterClockwise,
             tooltip: 'Historique des séances',
-            icon: const Icon(Icons.history_edu),
             onPressed: () => Navigator.pushNamed(context, '/session-history'),
           ),
-          IconButton(
-            tooltip: 'Déconnexion',
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              state.logout();
-              Navigator.pushReplacementNamed(context, '/login');
-            },
-          ),
-          IconButton(
+          const SizedBox(width: 8),
+          HeaderIconButton(
+            icon: AppIcons.gearSix,
             tooltip: 'Paramètres',
-            icon: const Icon(Icons.settings),
             onPressed: () => Navigator.pushNamed(context, '/settings'),
           ),
+          const SizedBox(width: 8),
+          HeaderIconButton(
+            icon: AppIcons.signOut,
+            tooltip: 'Déconnexion',
+            onPressed: () {
+              state.logout();
+              Navigator.pushNamedAndRemoveUntil(
+                context,
+                '/login',
+                (_) => false,
+              );
+            },
+          ),
+          const SizedBox(width: 16),
         ],
       ),
       body: IndexedStack(
@@ -87,44 +94,31 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           _homeTab(state, prof),
           _sessionsTab(state, prof),
           _studentsTab(state),
-          _reclamationsTab(state, prof),
+          _reclamationsTab(state, prof, reclamations, pendingCount),
         ],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        type: BottomNavigationBarType.fixed,
-        currentIndex: _selectedIndex,
-        selectedItemColor: kNavy,
-        unselectedItemColor: kInkSoft,
-        selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-        unselectedLabelStyle: const TextStyle(fontSize: 11),
-        onTap: (i) => setState(() => _selectedIndex = i),
-        items: [
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard_outlined),
-            activeIcon: Icon(Icons.dashboard),
+      bottomNavigationBar: AppBottomNav(
+        selectedIndex: _selectedIndex,
+        onSelected: (i) => setState(() => _selectedIndex = i),
+        destinations: [
+          const NavigationDestination(
+            icon: Icon(AppIcons.house),
+            selectedIcon: Icon(AppIcons.houseFill),
             label: 'Accueil',
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.event_outlined),
-            activeIcon: Icon(Icons.event),
+          const NavigationDestination(
+            icon: Icon(AppIcons.calendarBlank),
+            selectedIcon: Icon(AppIcons.calendarBlankFill),
             label: 'Séances',
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.people_outline),
-            activeIcon: Icon(Icons.people),
+          const NavigationDestination(
+            icon: Icon(AppIcons.usersThree),
+            selectedIcon: Icon(AppIcons.usersThreeFill),
             label: 'Étudiants',
           ),
-          BottomNavigationBarItem(
-            icon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: const Icon(Icons.rate_review_outlined),
-            ),
-            activeIcon: Badge(
-              isLabelVisible: pendingCount > 0,
-              label: Text('$pendingCount'),
-              child: const Icon(Icons.rate_review),
-            ),
+          NavigationDestination(
+            icon: reclamationsIcon(AppIcons.chatCircleText),
+            selectedIcon: reclamationsIcon(AppIcons.chatCircleTextFill),
             label: 'Réclamations',
           ),
         ],
@@ -132,492 +126,340 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  // Onglet 1 : Accueil / Séance Active & Métriques (Fig 5.2)
+  // Onglet 1 : Accueil / Séance active & métriques (Fig 5.2)
   Widget _homeTab(MockAppState state, User prof) {
     final activeSeance = state.activeSessionForProf(prof.id);
 
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // En-tête Enseignant
-          Container(
-            color: kNavy,
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: kGold.withOpacity(0.25),
-                      child: Text(
-                        prof.prenom.isNotEmpty ? prof.prenom[0] : 'P',
-                        style: const TextStyle(
-                          color: kGold,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            prof.nomComplet,
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            '${prof.email} · ${prof.matricule ?? 'Enseignant FST'}',
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFFD6E2F0),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kGold,
-                        foregroundColor: const Color(0xFF332000),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      onPressed: () => _showCreateSessionDialog(state, prof),
-                      icon: const Icon(Icons.add, size: 16),
-                      label: const Text(
-                        'Créer',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Carte Séance Active ou Vue Aucune Séance
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: activeSeance != null
-                ? _buildActiveSessionCard(state, prof, activeSeance)
-                : _buildNoActiveSessionCard(state, prof),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNoActiveSessionCard(MockAppState state, User prof) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Theme.of(context).dividerColor),
-        boxShadow: [
-          BoxShadow(
-            color: kNavy.withOpacity(0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: kNavy.withOpacity(0.06),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.event_available, size: 42, color: kNavy),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'Prêt à démarrer un cours ?',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: getInk(context),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Lancez une nouvelle séance pour enregistrer la présence par Scan Facial IA, Appel Vocal STT, QR Code ou Pointage Manuel.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: kInkSoft),
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: () => _showCreateSessionDialog(state, prof),
-              icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text(
-                'Démarrer une séance',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildActiveSessionCard(
-    MockAppState state,
-    User prof,
-    Seance seance,
-  ) {
-    final classe = state.classById(seance.classeId);
-    final students = state.studentsInClass(seance.classeId);
-    final presences = state.presencesForSession(seance.id);
-
-    String statusOf(String studentId) {
-      for (final p in presences) {
-        if (p.etudiantId == studentId) return p.statut;
-      }
-      return 'absent';
-    }
-
-    final presentStudents =
-        students.where((s) => statusOf(s.id) == 'present').toList();
-    final absentOrLateStudents = students
-        .where((s) => statusOf(s.id) == 'absent' || statusOf(s.id) == 'retard')
-        .toList();
-
-    final presentsCount = presentStudents.length;
-    final absentsCount =
-        students.where((s) => statusOf(s.id) == 'absent').length;
-    final retardsCount =
-        students.where((s) => statusOf(s.id) == 'retard').length;
-    final total = students.length;
-    final participation = total > 0 ? presentsCount / total : 0.0;
-
-    final startStr =
-        '${seance.debut.hour.toString().padLeft(2, '0')}:${seance.debut.minute.toString().padLeft(2, '0')}';
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
-        // En-tête de la séance en cours
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: kNavy,
-            borderRadius: BorderRadius.circular(12),
+        _profHeader(state, prof),
+        const SizedBox(height: 24),
+        if (activeSeance != null)
+          ..._activeSession(state, activeSeance)
+        else
+          AppCard(
+            padding: EdgeInsets.zero,
+            child: EmptyStateWidget(
+              title: 'Prêt à démarrer un cours ?',
+              description: 'Lancez une séance pour enregistrer la présence par Scan Facial IA, Appel Vocal STT, QR Code ou Pointage Manuel.',
+              buttonLabel: 'Démarrer une séance',
+              onButtonPressed: () => _showCreateSessionDialog(state, prof),
+            ),
           ),
+      ],
+    );
+  }
+
+  Widget _profHeader(MockAppState state, User prof) {
+    return Row(
+      children: [
+        InitialAvatar(
+          name: prof.nomComplet.replaceFirst('Prof. ', ''),
+          size: 40,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: kGold,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.sensors, size: 12, color: Color(0xFF332000)),
-                        SizedBox(width: 4),
-                        Text(
-                          'SÉANCE EN COURS',
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF332000),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    seance.salle ?? 'Amphi A',
-                    style: const TextStyle(
-                      color: kGold,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
               Text(
-                seance.titre,
-                overflow: TextOverflow.ellipsis,
+                prof.nomComplet,
                 maxLines: 1,
-                style: const TextStyle(
-                  fontFamily: 'Georgia',
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: -0.3,
+                  color: cInk(context),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
-                '${classe?.nom ?? seance.classeId} · Début $startStr '
-                '(${seance.ouverteJusquaArret ? 'Jusqu\'à arrêt' : '${seance.dureeMinutes} min'})',
-                overflow: TextOverflow.ellipsis,
+                '${prof.email} · ${prof.matricule ?? 'Enseignant FST'}',
                 maxLines: 1,
-                style: const TextStyle(color: Color(0xFFD6E2F0), fontSize: 12),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: kGold,
-                    foregroundColor: const Color(0xFF332000),
-                  ),
-                  onPressed: () {
-                    Navigator.pushNamed(
-                      context,
-                      '/session-details',
-                      arguments: seance,
-                    );
-                  },
-                  icon: const Icon(Icons.fact_check, size: 18),
-                  label: const Text(
-                    'Ouvrir le pointage (Scan Facial / STT / QR)',
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                  ),
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: kMonoFont,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w400,
+                  letterSpacing: -0.2,
+                  color: cInkSoft(context),
                 ),
               ),
             ],
           ),
         ),
-
-        const SizedBox(height: 16),
-
-        // Metrics Grid (KpiCards)
-        Row(
-          children: [
-            Expanded(
-              child: KpiCard(
-                title: 'Présents',
-                value: '$presentsCount',
-                subtitle: 'sur $total inscrits',
-                icon: Icons.check_circle,
-                color: const Color(0xFF2E7D32),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: KpiCard(
-                title: 'Absents',
-                value: '$absentsCount',
-                subtitle: 'à relancer',
-                icon: Icons.cancel,
-                color: const Color(0xFFC62828),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: KpiCard(
-                title: 'Retards',
-                value: '$retardsCount',
-                subtitle: 'marqués',
-                icon: Icons.access_time,
-                color: const Color(0xFFF57C00),
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 16),
-
-        // Participation progress
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Theme.of(context).dividerColor),
+        const SizedBox(width: 12),
+        // Secondaire : la carte héro porte l'action principale. Zone tactile 48 dp, visuel 40 dp.
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            minimumSize: const Size(0, 40),
+            tapTargetSize: MaterialTapTargetSize.padded,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Taux d\'assiduité en direct',
-                    style: TextStyle(fontSize: 12, color: kInkSoft),
-                  ),
-                  Text(
-                    '${(participation * 100).round()}% ($presentsCount/$total)',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                      color: getInk(context),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: participation,
-                  backgroundColor: kLine,
-                  color: kNavy,
-                  minHeight: 8,
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 16),
-
-        // Split List (Fig 5.2) — Présents vs Absents & Retards
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _splitListColumn(
-                title: 'Présents ($presentsCount)',
-                color: const Color(0xFF2E7D32),
-                icon: Icons.check_circle,
-                students: presentStudents,
-                statusOf: statusOf,
-                emptyLabel: 'Aucun présent',
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _splitListColumn(
-                title: 'Absents/Retards (${absentOrLateStudents.length})',
-                color: const Color(0xFFC62828),
-                icon: Icons.cancel,
-                students: absentOrLateStudents,
-                statusOf: statusOf,
-                emptyLabel: 'Aucun absent',
-              ),
-            ),
-          ],
+          onPressed: () => _showCreateSessionDialog(state, prof),
+          icon: const Icon(AppIcons.plus, size: 18),
+          label: const Text('Créer'),
         ),
       ],
     );
   }
 
-  Widget _splitListColumn({
-    required String title,
-    required Color color,
-    required IconData icon,
-    required List<User> students,
-    required String Function(String) statusOf,
-    required String emptyLabel,
-  }) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(10),
+  List<Widget> _activeSession(MockAppState state, Seance seance) {
+    final classe = state.classById(seance.classeId);
+    final students = state.studentsInClass(seance.classeId);
+    final statusById = {
+      for (final p in state.presencesForSession(seance.id))
+        p.etudiantId: p.statut,
+    };
+    String statusOf(String studentId) => statusById[studentId] ?? 'absent';
+
+    final presents = students
+        .where((s) => statusOf(s.id) == 'present')
+        .toList();
+    final absentsOrLate = students
+        .where((s) => statusOf(s.id) == 'absent' || statusOf(s.id) == 'retard')
+        .toList();
+    final total = students.length;
+    final rate = total > 0 ? presents.length / total : 0.0;
+    final soft = Colors.white.withValues(alpha: 0.78);
+
+    return [
+      HeroCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Icon(icon, color: color, size: 15),
-                const SizedBox(width: 4),
+                dotTag('SÉANCE EN COURS', dot: kAccent, color: kAccent),
+                if (seance.salle != null) ...[
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      seance.salle!,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                        color: soft,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              seance.titre,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w300,
+                letterSpacing: -0.6,
+                height: 1.15,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text.rich(
+              TextSpan(
+                text: '${classe?.nom ?? seance.classeId} · ',
+                children: [
+                  TextSpan(
+                    text:
+                        'Début ${fmtTime(seance.debut)} · '
+                        '${seance.ouverteJusquaArret ? 'Jusqu\'à arrêt' : '${seance.dureeMinutes} min'}',
+                    style: const TextStyle(
+                      fontFamily: kMonoFont,
+                      fontSize: 12,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ],
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: soft,
+              ),
+            ),
+            const SizedBox(height: 20),
+            heroRate(
+              rate: rate,
+              label: 'Taux d\'assiduité en direct',
+              meta: '${presents.length}/$total présents · seuil 75%',
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: kPrimary,
+                ),
+                onPressed: () => Navigator.pushNamed(
+                  context,
+                  '/session-details',
+                  arguments: seance,
+                ),
+                child: const Text(
+                  'Ouvrir le pointage',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 16),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
                 Expanded(
                   child: Text(
-                    title,
+                    'Répartition de l\'appel',
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: color,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w300,
+                      color: cInk(context),
                     ),
+                  ),
+                ),
+                Text(
+                  '$total inscrits',
+                  style: TextStyle(
+                    fontFamily: kMonoFont,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: cInkSoft(context),
                   ),
                 ),
               ],
             ),
-            const Divider(height: 12),
-            if (students.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  emptyLabel,
-                  style: const TextStyle(fontSize: 11, color: kInkSoft),
-                ),
-              )
-            else
-              ...students.map((e) {
-                final st = statusOf(e.id);
-                return InkWell(
-                  onTap: () => Navigator.pushNamed(
-                    context,
-                    '/student-detail',
-                    arguments: e,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 12,
-                          backgroundColor: color.withValues(alpha: 0.18),
-                          child: Text(
-                            e.prenom.isNotEmpty ? e.prenom[0] : '?',
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: color,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            e.nomComplet,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: cInk(context),
-                            ),
-                          ),
-                        ),
-                        StatusBadge(statut: st, isCompact: true),
-                      ],
-                    ),
-                  ),
-                );
-              }),
+            const SizedBox(height: 14),
+            PresenceBreakdown(
+              counts: PresenceBreakdown.count(
+                students.map((s) => statusOf(s.id)),
+              ),
+            ),
           ],
         ),
+      ),
+      const SizedBox(height: 24),
+      _studentListCard(
+        title: 'Présents',
+        students: presents,
+        statusOf: statusOf,
+        emptyLabel: 'Aucun présent pour le moment.',
+      ),
+      const SizedBox(height: 12),
+      _studentListCard(
+        title: 'Absents & retards',
+        students: absentsOrLate,
+        statusOf: statusOf,
+        emptyLabel: 'Aucun absent ni retard.',
+      ),
+    ];
+  }
+
+  Widget _studentListCard({
+    required String title,
+    required List<User> students,
+    required String Function(String) statusOf,
+    required String emptyLabel,
+  }) {
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w300,
+                    color: cInk(context),
+                  ),
+                ),
+              ),
+              Text(
+                '${students.length}',
+                style: TextStyle(
+                  fontFamily: kMonoFont,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  color: cInkSoft(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (students.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                emptyLabel,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: cInkSoft(context),
+                ),
+              ),
+            )
+          else
+            for (final (i, e) in students.indexed) ...[
+              if (i > 0) const Divider(),
+              InkWell(
+                onTap: () => Navigator.pushNamed(
+                  context,
+                  '/student-detail',
+                  arguments: e,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      InitialAvatar(name: e.nomComplet, size: 36),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          e.nomComplet,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w300,
+                            color: cInk(context),
+                          ),
+                        ),
+                      ),
+                      // « Présent » serait redondant dans la liste des présents.
+                      if (statusOf(e.id) != 'present') ...[
+                        const SizedBox(width: 8),
+                        StatusBadge(statut: statusOf(e.id), isCompact: true),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+        ],
       ),
     );
   }
@@ -632,377 +474,318 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     }).toList();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: Row(
-            children: [
-              Text(
-                'Mes Séances',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: cInk(context),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Toutes'),
-                        selected: _sessionFilter == 'all',
-                        selectedColor: kNavy,
-                        labelStyle: TextStyle(
-                          fontSize: 11,
-                          color: _sessionFilter == 'all' ? Colors.white : getInk(context),
-                        ),
-                        onSelected: (_) => setState(() => _sessionFilter = 'all'),
-                      ),
-                      const SizedBox(width: 4),
-                      ChoiceChip(
-                        label: const Text('En cours'),
-                        selected: _sessionFilter == 'open',
-                        selectedColor: kNavy,
-                        labelStyle: TextStyle(
-                          fontSize: 11,
-                          color: _sessionFilter == 'open' ? Colors.white : getInk(context),
-                        ),
-                        onSelected: (_) => setState(() => _sessionFilter = 'open'),
-                      ),
-                      const SizedBox(width: 4),
-                      ChoiceChip(
-                        label: const Text('Fermées'),
-                        selected: _sessionFilter == 'closed',
-                        selectedColor: kNavy,
-                        labelStyle: TextStyle(
-                          fontSize: 11,
-                          color: _sessionFilter == 'closed' ? Colors.white : getInk(context),
-                        ),
-                        onSelected: (_) => setState(() => _sessionFilter = 'closed'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: SectionHeader(
+            title: 'Mes Séances',
+            subtitle: '${allSessions.length} séance(s) au total',
+            large: true,
           ),
         ),
+        FilterPills(
+          options: const [
+            ('all', 'Toutes'),
+            ('open', 'En cours'),
+            ('closed', 'Fermées'),
+          ],
+          selected: _sessionFilter,
+          onSelected: (k) => setState(() => _sessionFilter = k),
+        ),
+        const SizedBox(height: 12),
         Expanded(
           child: sessions.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Aucune séance dans ce filtre.',
-                    style: TextStyle(color: kInkSoft),
+              ? const SingleChildScrollView(
+                  child: EmptyStateWidget(
+                    title: 'Aucune séance',
+                    description: 'Aucune séance dans ce filtre.',
                   ),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                   itemCount: sessions.length,
-                  itemBuilder: (context, i) {
-                    final s = sessions[i];
-                    final presences = state.presencesForSession(s.id);
-                    final total = presences.length;
-                    final presentes = presences
-                        .where((p) => p.statut == 'present')
-                        .length;
-                    final taux = total > 0 ? (presentes / total * 100).round() : 0;
-                    final classe = state.classById(s.classeId);
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: s.estOuverte
-                              ? cGold(context).withValues(alpha: 0.25)
-                              : cNavy(context).withValues(alpha: 0.15),
-                          child: Icon(
-                            s.estOuverte ? Icons.play_circle : Icons.event_available,
-                            color: s.estOuverte ? cGold(context) : cNavy(context),
-                          ),
-                        ),
-                        title: Text(
-                          s.titre,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: cInk(context),
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${classe?.nom ?? s.classeId} · ${s.debut.day}/${s.debut.month} ${s.debut.hour.toString().padLeft(2, '0')}:${s.debut.minute.toString().padLeft(2, '0')}'
-                          '${s.salle != null ? ' · ${s.salle}' : ''}',
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 12, color: cInkSoft(context)),
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: s.estOuverte
-                                    ? cGold(context).withValues(alpha: 0.25)
-                                    : cLine(context).withValues(alpha: 0.6),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                s.estOuverte ? 'OUVERTE' : 'FERMÉE',
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
-                                  color: s.estOuverte
-                                      ? cGold(context)
-                                      : cInkSoft(context),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$taux% ($presentes/$total)',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: getInk(context),
-                              ),
-                            ),
-                          ],
-                        ),
-                        onTap: () {
-                          Navigator.pushNamed(
-                            context,
-                            '/session-details',
-                            arguments: s,
-                          );
-                        },
-                      ),
-                    );
-                  },
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) => _sessionCard(state, sessions[i]),
                 ),
         ),
       ],
     );
   }
 
-  // Onglet 3 : Liste des Étudiants
+  Widget _sessionCard(MockAppState state, Seance s) {
+    final presences = state.presencesForSession(s.id);
+    final total = presences.length;
+    final presentes = presences.where((p) => p.statut == 'present').length;
+    final taux = total > 0 ? presentes / total : 0.0;
+    final classe = state.classById(s.classeId);
+
+    return AppCard(
+      onTap: () =>
+          Navigator.pushNamed(context, '/session-details', arguments: s),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s.titre,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w300,
+                        color: cInk(context),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text.rich(
+                      TextSpan(
+                        text: '${classe?.nom ?? s.classeId} · ',
+                        children: [
+                          TextSpan(
+                            text: fmtDateTime(s.debut),
+                            style: const TextStyle(
+                              fontFamily: kMonoFont,
+                              fontSize: 11,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          if (s.salle != null) TextSpan(text: ' · ${s.salle}'),
+                        ],
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        height: 1.35,
+                        color: cInkSoft(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  dotTag(
+                    s.estOuverte ? 'En cours' : 'Fermée',
+                    dot: s.estOuverte ? cSuccess(context) : null,
+                  ),
+                  const SizedBox(height: 6),
+                  rateMeter(context, taux),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          PresenceBreakdown(
+            counts: PresenceBreakdown.count(presences.map((p) => p.statut)),
+            height: 4,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Onglet 3 : Liste des étudiants
   Widget _studentsTab(MockAppState state) {
-    final classStudentIds = _selectedClassId == 'all'
+    final selectedClass = _selectedClassId == 'all'
         ? null
-        : state.classById(_selectedClassId)?.studentIds;
+        : state.classById(_selectedClassId);
+    final classStudentIds = selectedClass?.studentIds;
+    final q = _studentSearch.trim().toLowerCase();
 
     final filtered = state.etudiants.where((e) {
-      final inClass =
-          classStudentIds == null || classStudentIds.contains(e.id);
-      final q = _studentSearch.trim().toLowerCase();
-      final matchesSearch = q.isEmpty ||
+      final inClass = classStudentIds == null || classStudentIds.contains(e.id);
+      final matchesSearch =
+          q.isEmpty ||
           e.nomComplet.toLowerCase().contains(q) ||
           (e.matricule?.toLowerCase().contains(q) ?? false);
       return inClass && matchesSearch;
     }).toList();
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           child: TextField(
             onChanged: (v) => setState(() => _studentSearch = v),
-            decoration: InputDecoration(
-              hintText: 'Rechercher par nom ou matricule...',
-              prefixIcon: Icon(Icons.search, color: cNavy(context)),
-              isDense: true,
+            decoration: const InputDecoration(
+              hintText: 'Rechercher par nom ou matricule…',
+              prefixIcon: Icon(AppIcons.magnifyingGlass, size: 20),
             ),
           ),
         ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              ChoiceChip(
-                label: const Text('Toutes classes'),
-                selected: _selectedClassId == 'all',
-                selectedColor: kNavy,
-                labelStyle: TextStyle(
-                  fontSize: 11,
-                  color: _selectedClassId == 'all' ? Colors.white : getInk(context),
-                ),
-                onSelected: (_) => setState(() => _selectedClassId = 'all'),
-              ),
-              const SizedBox(width: 6),
-              ...state.classes.map(
-                (c) => Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(c.nom),
-                    selected: _selectedClassId == c.id,
-                    selectedColor: kNavy,
-                    labelStyle: TextStyle(
-                      fontSize: 11,
-                      color: _selectedClassId == c.id ? Colors.white : getInk(context),
+        FilterPills(
+          options: [
+            ('all', 'Toutes classes'),
+            for (final c in state.classes) (c.id, c.nom),
+          ],
+          selected: _selectedClassId,
+          onSelected: (k) => setState(() => _selectedClassId = k),
+        ),
+        const SizedBox(height: 12),
+        if (selectedClass != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 12, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${selectedClass.code} · ${filtered.length} étudiant(s)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: kMonoFont,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.2,
+                      color: cInkSoft(context),
                     ),
-                    onSelected: (_) => setState(() => _selectedClassId = c.id),
                   ),
                 ),
-              ),
-            ],
+                TextButton(
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                  onPressed: () => Navigator.pushNamed(
+                    context,
+                    '/class-detail',
+                    arguments: selectedClass,
+                  ),
+                  child: const Text('Voir la classe'),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
         Expanded(
           child: filtered.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Aucun étudiant trouvé.',
-                    style: TextStyle(color: kInkSoft),
+              ? const SingleChildScrollView(
+                  child: EmptyStateWidget(
+                    title: 'Aucun étudiant trouvé',
+                    description: 'Essayez un autre nom, matricule ou classe.',
                   ),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                   itemCount: filtered.length,
-                  itemBuilder: (context, i) {
-                    final e = filtered[i];
-                    final taux = (state.tauxPresenceForStudent(e.id) * 100)
-                        .round();
-                    final abs = state.absencesCountForStudent(e.id);
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: cNavy(context).withValues(alpha: 0.15),
-                          child: Text(
-                            e.prenom.isNotEmpty ? e.prenom[0] : '?',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: cNavy(context),
-                            ),
-                          ),
-                        ),
-                        title: Text(
-                          e.nomComplet,
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: cInk(context),
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${e.groupe ?? ''} · ${e.matricule ?? ''} · $abs abs.',
-                          overflow: TextOverflow.ellipsis,
-                          maxLines: 1,
-                          style: TextStyle(fontSize: 11, color: cInkSoft(context)),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              '$taux%',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: taux >= 75
-                                    ? const Color(0xFF2E7D32)
-                                    : const Color(0xFFC62828),
-                              ),
-                            ),
-                            Icon(Icons.chevron_right, color: cInkSoft(context)),
-                          ],
-                        ),
-                        onTap: () {
-                          Navigator.pushNamed(
-                            context,
-                            '/student-detail',
-                            arguments: e,
-                          );
-                        },
-                      ),
-                    );
-                  },
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) => _studentRow(state, filtered[i]),
                 ),
         ),
       ],
     );
   }
 
-  // Onglet 4 : Réclamations
-  Widget _reclamationsTab(MockAppState state, User prof) {
-    final items = state.reclamations.where((r) {
-      if (_reclamationFilter == 'pending') return r.statut == 'pending';
-      return true;
-    }).toList();
+  Widget _studentRow(MockAppState state, User e) {
+    final abs = state.absencesCountForStudent(e.id);
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: Row(
-            children: [
-              Text(
-                'Réclamations',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: cInk(context),
+    return AppCard(
+      padding: const EdgeInsets.all(12),
+      onTap: () =>
+          Navigator.pushNamed(context, '/student-detail', arguments: e),
+      child: Row(
+        children: [
+          InitialAvatar(name: e.nomComplet),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  e.nomComplet,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w300,
+                    color: cInk(context),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                const SizedBox(height: 2),
+                Text.rich(
+                  TextSpan(
+                    text: e.groupe != null ? '${e.groupe} · ' : null,
                     children: [
-                      ChoiceChip(
-                        label: Text('En attente (${state.pendingReclamationsCount})'),
-                        selected: _reclamationFilter == 'pending',
-                        selectedColor: kNavy,
-                        labelStyle: TextStyle(
+                      TextSpan(
+                        text: [?e.matricule, '$abs abs.'].join(' · '),
+                        style: const TextStyle(
+                          fontFamily: kMonoFont,
                           fontSize: 11,
-                          color:
-                              _reclamationFilter == 'pending' ? Colors.white : getInk(context),
+                          letterSpacing: -0.2,
                         ),
-                        onSelected: (_) =>
-                            setState(() => _reclamationFilter = 'pending'),
-                      ),
-                      const SizedBox(width: 4),
-                      ChoiceChip(
-                        label: const Text('Toutes'),
-                        selected: _reclamationFilter == 'all',
-                        selectedColor: kNavy,
-                        labelStyle: TextStyle(
-                          fontSize: 11,
-                          color: _reclamationFilter == 'all' ? Colors.white : getInk(context),
-                        ),
-                        onSelected: (_) => setState(() => _reclamationFilter = 'all'),
                       ),
                     ],
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    color: cInkSoft(context),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          rateMeter(context, state.tauxPresenceForStudent(e.id)),
+        ],
+      ),
+    );
+  }
+
+  // Onglet 4 : Réclamations (séances de cet enseignant uniquement)
+  Widget _reclamationsTab(
+    MockAppState state,
+    User prof,
+    List<Reclamation> reclamations,
+    int pendingCount,
+  ) {
+    final items = _reclamationFilter == 'pending'
+        ? reclamations.where((r) => r.statut == 'pending').toList()
+        : reclamations;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: SectionHeader(
+            title: 'Réclamations',
+            subtitle: 'Contestations sur vos séances',
+            large: true,
           ),
         ),
+        FilterPills(
+          options: [
+            ('pending', 'En attente ($pendingCount)'),
+            ('all', 'Toutes (${reclamations.length})'),
+          ],
+          selected: _reclamationFilter,
+          onSelected: (k) => setState(() => _reclamationFilter = k),
+        ),
+        const SizedBox(height: 12),
         Expanded(
           child: items.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Aucune réclamation dans ce filtre.',
-                    style: TextStyle(color: kInkSoft),
+              ? const SingleChildScrollView(
+                  child: EmptyStateWidget(
+                    title: 'Aucune réclamation',
+                    description: 'Aucune réclamation dans ce filtre.',
                   ),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                   itemCount: items.length,
-                  itemBuilder: (context, i) =>
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (_, i) =>
                       _reclamationCard(state, prof, items[i]),
                 ),
         ),
@@ -1013,141 +796,145 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   Widget _reclamationCard(MockAppState state, User prof, Reclamation r) {
     final student = state.userById(r.etudiantId);
     final seance = state.seanceById(r.seanceId);
+    final style = reclamationStyle(context, r.statut);
+    final name = student?.nomComplet ?? r.etudiantId;
+    final danger = cDanger(context);
+    final soft = cInkSoft(context);
 
-    Color badgeColor;
-    String badgeText;
-    switch (r.statut) {
-      case 'accepted':
-        badgeColor = const Color(0xFF2E7D32);
-        badgeText = 'Acceptée';
-        break;
-      case 'rejected':
-        badgeColor = const Color(0xFFC62828);
-        badgeText = 'Rejetée';
-        break;
-      default:
-        badgeColor = const Color(0xFFF57C00);
-        badgeText = 'En attente';
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: student == null
+                ? null
+                : () => Navigator.pushNamed(
+                    context,
+                    '/student-detail',
+                    arguments: student,
+                  ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  InitialAvatar(name: name, size: 40),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w300,
+                            color: cInk(context),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${seance?.titre ?? r.seanceId} · ${r.raison ?? 'Réclamation'}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w400,
+                            color: cInkSoft(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Tag(
+                    icon: style.icon,
+                    color: style.color,
+                    label: style.label,
+                    dense: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            r.text,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w300,
+              height: 1.45,
+              color: cInk(context),
+            ),
+          ),
+          // Décision en texte simple : la pastille porte déjà le statut (pas d'encadré imbriqué).
+          if (r.reviewReason != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Décision : ${r.reviewReason}',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+                color: soft,
+              ),
+            ),
+          ],
+          if (seance != null) ...[
+            const SizedBox(height: 4),
+            TextButton(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+              ),
+              onPressed: () => Navigator.pushNamed(
+                context,
+                '/session-details',
+                arguments: seance,
+              ),
+              child: const Text('Voir la séance'),
+            ),
+          ],
+          if (r.statut == 'pending') ...[
+            const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    student?.nomComplet ?? r.etudiantId,
-                    overflow: TextOverflow.ellipsis,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: cInk(context),
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: danger,
+                      side: BorderSide(
+                        color: danger.withValues(alpha: 0.4),
+                        width: 1.2,
+                      ),
                     ),
+                    onPressed: () => _showRejectDialog(state, prof, r),
+                    child: const Text('Rejeter'),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withOpacity(0.14),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    badgeText,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                      color: badgeColor,
-                    ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      state.acceptReclamation(r.id, prof.id);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Réclamation acceptée — présence corrigée à Présent.',
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Accepter'),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '${seance?.titre ?? r.seanceId} · ${r.raison ?? 'Réclamation'}',
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: getInk(context),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              r.text,
-              style: TextStyle(fontSize: 13, color: getInk(context)),
-            ),
-            if (r.reviewReason != null) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: badgeColor.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'Décision : ${r.reviewReason}',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontStyle: FontStyle.italic,
-                    color: badgeColor,
-                  ),
-                ),
-              ),
-            ],
-            if (r.statut == 'pending') ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFFC62828),
-                        side: const BorderSide(color: Color(0xFFC62828)),
-                      ),
-                      onPressed: () => _showRejectDialog(state, prof, r),
-                      icon: const Icon(Icons.close, size: 16),
-                      label: const Text('Rejeter'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2E7D32),
-                      ),
-                      onPressed: () {
-                        state.acceptReclamation(r.id, prof.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Réclamation acceptée — présence corrigée à Présent.',
-                            ),
-                            backgroundColor: Color(0xFF2E7D32),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.check, size: 16),
-                      label: const Text('Accepter'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ],
-        ),
+        ],
       ),
     );
   }
@@ -1163,7 +950,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           maxLines: 3,
           decoration: const InputDecoration(
             labelText: 'Motif du rejet',
-            hintText: 'Ex: Absents aux deux appels...',
+            hintText: 'Ex : absent aux deux appels…',
+            alignLabelWithHint: true,
           ),
         ),
         actions: [
@@ -1173,9 +961,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFC62828),
+              backgroundColor: cDangerSoft(ctx),
+              foregroundColor: cDanger(ctx),
             ),
             onPressed: () {
+              HapticFeedback.lightImpact();
               state.rejectReclamation(
                 r.id,
                 prof.id,
@@ -1183,7 +973,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               );
               Navigator.pop(ctx);
             },
-            child: const Text('Confirmer le rejet'),
+            child: const Text('Rejeter'),
           ),
         ],
       ),
@@ -1191,13 +981,25 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   void _showCreateSessionDialog(MockAppState state, User prof) {
+    if (state.classes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Aucune classe disponible : demandez à l\'administration d\'en créer une.',
+          ),
+        ),
+      );
+      return;
+    }
+
     final titreCtrl = TextEditingController(text: 'TD Algèbre');
     final salleCtrl = TextEditingController(text: 'Amphi B');
-    String selectedClassId =
-        state.classes.isNotEmpty ? state.classes.first.id : 'cl1';
+    String selectedClassId = state.classes.first.id;
     int duree = 90;
     bool openUntilStopped = false;
     int maxDuree = 180;
+    bool titreMissing = false;
+    final enCours = state.activeSessionForProf(prof.id);
 
     showDialog<void>(
       context: context,
@@ -1209,46 +1011,62 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (enCours != null) ...[
+                  InfoBanner(
+                    color: cWarning(ctx),
+                    background: cWarningSoft(ctx),
+                    text:
+                        'La séance en cours « ${enCours.titre} » sera fermée '
+                        'et ses absents notifiés.',
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 TextField(
                   controller: titreCtrl,
-                  decoration: const InputDecoration(labelText: 'Titre de la séance'),
+                  decoration: InputDecoration(
+                    labelText: 'Titre de la séance',
+                    errorText: titreMissing
+                        ? 'Le titre est obligatoire.'
+                        : null,
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: selectedClassId,
-                  decoration: const InputDecoration(labelText: 'Classe / Groupe'),
-                  items: state.classes
-                      .map(
-                        (c) => DropdownMenuItem(
-                          value: c.id,
-                          child: Text(c.nom),
-                        ),
-                      )
-                      .toList(),
+                  initialValue: selectedClassId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Classe / Groupe',
+                  ),
+                  items: [
+                    for (final c in state.classes)
+                      DropdownMenuItem(
+                        value: c.id,
+                        child: Text(c.nom, overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
                   onChanged: (v) {
                     if (v != null) setDialogState(() => selectedClassId = v);
                   },
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: salleCtrl,
                   decoration: const InputDecoration(labelText: 'Salle / Amphi'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Ouverte jusqu\'à arrêt manuel',
-                    style: TextStyle(fontSize: 13),
-                  ),
+                  title: const Text('Ouverte jusqu\'à arrêt manuel'),
                   value: openUntilStopped,
                   onChanged: (v) => setDialogState(() => openUntilStopped = v),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 if (!openUntilStopped)
                   DropdownButtonFormField<int>(
-                    value: duree,
-                    decoration: const InputDecoration(labelText: 'Durée (minutes)'),
+                    initialValue: duree,
+                    decoration: const InputDecoration(
+                      labelText: 'Durée (minutes)',
+                    ),
                     items: const [
                       DropdownMenuItem(value: 60, child: Text('60 min')),
                       DropdownMenuItem(value: 90, child: Text('90 min')),
@@ -1261,7 +1079,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   )
                 else
                   DropdownButtonFormField<int>(
-                    value: maxDuree,
+                    initialValue: maxDuree,
                     decoration: const InputDecoration(
                       labelText: 'Limite maximale (minutes)',
                     ),
@@ -1284,7 +1102,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             ),
             ElevatedButton(
               onPressed: () {
-                if (titreCtrl.text.trim().isEmpty) return;
+                if (titreCtrl.text.trim().isEmpty) {
+                  setDialogState(() => titreMissing = true);
+                  return;
+                }
+                HapticFeedback.lightImpact();
                 final created = state.createSession(
                   titre: titreCtrl.text,
                   classeId: selectedClassId,
@@ -1301,7 +1123,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   arguments: created,
                 );
               },
-              child: const Text('Démarrer la séance'),
+              child: const Text('Démarrer'),
             ),
           ],
         ),

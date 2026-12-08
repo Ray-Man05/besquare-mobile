@@ -50,8 +50,9 @@ class Reclamation {
       dateReclamation: dateReclamation ?? this.dateReclamation,
       reviewedBy: clearReviewedBy ? null : (reviewedBy ?? this.reviewedBy),
       reviewedAt: clearReviewedAt ? null : (reviewedAt ?? this.reviewedAt),
-      reviewReason:
-          clearReviewReason ? null : (reviewReason ?? this.reviewReason),
+      reviewReason: clearReviewReason
+          ? null
+          : (reviewReason ?? this.reviewReason),
     );
   }
 

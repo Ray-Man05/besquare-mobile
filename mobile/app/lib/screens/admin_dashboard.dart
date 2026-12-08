@@ -1,10 +1,19 @@
+library;
+
 /// Dashboard administrateur — aperçu KPI, utilisateurs, rôles et classes.
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../mock_data/mock_app_state.dart';
 import '../models/classe.dart';
 import '../models/user.dart';
 import '../widgets/app_theme.dart';
+import '../widgets/empty_state.dart';
+import '../widgets/kpi_card.dart';
+import '../widgets/ui.dart';
+import 'class_detail.dart';
+import '../widgets/app_icons.dart';
 
 class AdminDashboard extends StatefulWidget {
   const AdminDashboard({super.key});
@@ -26,45 +35,48 @@ class _AdminDashboardState extends State<AdminDashboard> {
       appBar: AppBar(
         title: const Text('Administration'),
         actions: [
-          IconButton(
-            tooltip: 'Déconnexion',
-            icon: const Icon(Icons.logout),
-            onPressed: () {
-              state.logout();
-              Navigator.pushReplacementNamed(context, '/login');
-            },
-          ),
-          IconButton(
+          HeaderIconButton(
+            icon: AppIcons.gearSix,
             tooltip: 'Paramètres',
-            icon: const Icon(Icons.settings),
             onPressed: () => Navigator.pushNamed(context, '/settings'),
           ),
+          const SizedBox(width: 8),
+          HeaderIconButton(
+            icon: AppIcons.signOut,
+            tooltip: 'Déconnexion',
+            onPressed: () {
+              state.logout();
+              Navigator.pushNamedAndRemoveUntil(
+                context,
+                '/login',
+                (_) => false,
+              );
+            },
+          ),
+          const SizedBox(width: 16),
         ],
       ),
       body: IndexedStack(
         index: _selectedIndex,
-        children: [
-          _overviewTab(state),
-          _usersTab(state),
-          _classesTab(state),
-        ],
+        children: [_overviewTab(state), _usersTab(state), _classesTab(state)],
       ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _selectedIndex,
-        selectedItemColor: kNavy,
-        unselectedItemColor: kInkSoft,
-        onTap: (i) => setState(() => _selectedIndex = i),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.dashboard),
+      bottomNavigationBar: AppBottomNav(
+        selectedIndex: _selectedIndex,
+        onSelected: (i) => setState(() => _selectedIndex = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(AppIcons.squaresFour),
+            selectedIcon: Icon(AppIcons.squaresFourFill),
             label: 'Aperçu',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.people),
+          NavigationDestination(
+            icon: Icon(AppIcons.usersThree),
+            selectedIcon: Icon(AppIcons.usersThreeFill),
             label: 'Utilisateurs',
           ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.class_),
+          NavigationDestination(
+            icon: Icon(AppIcons.graduationCap),
+            selectedIcon: Icon(AppIcons.graduationCapFill),
             label: 'Classes',
           ),
         ],
@@ -72,180 +84,504 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
+  // --- Aperçu ---
+
   Widget _overviewTab(MockAppState state) {
-    final ratePercent = (state.globalAttendanceRate() * 100).round();
+    final rate = state.globalAttendanceRate();
     final totalStudents = state.etudiants.length;
     final consented = state.consentedStudentsCount;
+    final consentRatio = totalStudents > 0 ? consented / totalStudents : 0.0;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      children: [
+        HeroCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Tableau de bord Administrateur',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w300,
+                  letterSpacing: -0.4,
+                  height: 1.15,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text.rich(
+                TextSpan(
+                  text: 'FST Marrakech · ',
+                  children: [
+                    TextSpan(
+                      text:
+                          '${state.seances.length} séances · ${state.classes.length} classes actives',
+                      style: const TextStyle(
+                        fontFamily: kMonoFont,
+                        fontSize: 12,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w400,
+                  color: Colors.white.withValues(alpha: 0.78),
+                ),
+              ),
+              const SizedBox(height: 20),
+              heroRate(
+                rate: rate,
+                size: 80,
+                label: 'Taux de présence global',
+                meta: 'Présents et excusés · seuil 75%',
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // Sans icône, une case KPI n'a besoin que de la valeur et de deux lignes de texte.
+        _grid(112, [
+          KpiCard(
+            title: 'Utilisateurs',
+            value: '${state.users.length}',
+            subtitle: '${state.profs.length} profs · $totalStudents étud.',
+            onTap: () => setState(() => _selectedIndex = 1),
+          ),
+          KpiCard(
+            title: 'Classes',
+            value: '${state.classes.length}',
+            subtitle: 'Filières configurées',
+            onTap: () => setState(() => _selectedIndex = 2),
+          ),
+          KpiCard(
+            title: 'Présence globale',
+            value: '${(rate * 100).round()}%',
+            subtitle: '${state.presences.length} pointages',
+            ring: rate,
+            onTap: () => Navigator.pushNamed(context, '/session-history'),
+          ),
+          KpiCard(
+            title: 'Réclamations',
+            value: '${state.pendingReclamationsCount}',
+            subtitle: 'En attente',
+          ),
+        ]),
+        const SizedBox(height: 12),
+        AppCard(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Consentement biométrique',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w300,
+                        color: cInk(context),
+                      ),
+                    ),
+                    Text(
+                      'Loi 09-08 · reconnaissance faciale',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: cInkSoft(context),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: '$consented/$totalStudents',
+                            style: const TextStyle(
+                              fontFamily: kMonoFont,
+                              fontSize: 11,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const TextSpan(
+                            text: ' étudiants ont autorisé la reconnaissance faciale.',
+                          ),
+                        ],
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w400,
+                        color: cInkSoft(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              // Pas de seuil réglementaire ici : couleur neutre, sans repère.
+              RingMeter(
+                value: consentRatio,
+                size: 60,
+                stroke: 5,
+                color: cPrimary(context),
+                semanticsLabel: 'Consentement biométrique',
+                child: ExcludeSemantics(
+                  child: Text(
+                    '${(consentRatio * 100).round()}%',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      letterSpacing: -0.3,
+                      color: cInk(context),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        const SectionHeader(title: 'Actions rapides'),
+        const SizedBox(height: 12),
+        _grid(76, [
+          _actionTile(
+            'Utilisateur',
+            'Ajouter un compte',
+            () => _showUserDialog(state),
+          ),
+          _actionTile(
+            'Classe',
+            'Créer une filière',
+            () => _showCreateClassDialog(state),
+          ),
+          _actionTile(
+            'Comptes',
+            'Gérer les rôles',
+            () => setState(() => _selectedIndex = 1),
+          ),
+          _actionTile(
+            'Effectifs',
+            'Affecter aux classes',
+            () => setState(() => _selectedIndex = 2),
+          ),
+        ]),
+      ],
+    );
+  }
+
+  /// Grille 2 colonnes à hauteur de case fixe (évite tout débordement).
+  Widget _grid(double extent, List<Widget> children) {
+    return GridView(
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        mainAxisExtent: extent,
+      ),
+      children: children,
+    );
+  }
+
+  /// Carte texte d'action rapide : titre + sous-titre, toute la carte est cliquable.
+  Widget _actionTile(String title, String subtitle, VoidCallback onTap) {
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // Header navy
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: kNavy,
-              borderRadius: BorderRadius.circular(12),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w300,
+              color: cInk(context),
             ),
+          ),
+          Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              color: cInkSoft(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Bouton compact des en-têtes d'onglet.
+  Widget _headerButton(String label, VoidCallback onPressed) {
+    return ElevatedButton.icon(
+      onPressed: onPressed,
+      style: ElevatedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        minimumSize: const Size(0, 48),
+      ),
+      icon: const Icon(AppIcons.plus, size: 18),
+      label: Text(label),
+    );
+  }
+
+  /// Méta neutre (rôle, effectif…) en une ligne mono « a · b · c » : la couleur reste aux statuts.
+  /// Espaces insécables dans chaque élément : le retour à la ligne ne coupe qu'aux « · ».
+  Widget _meta(List<String> parts) => Text(
+    parts.map((p) => p.replaceAll(' ', '\u00A0')).join('\u00A0· '),
+    style: TextStyle(
+      fontFamily: kMonoFont,
+      fontSize: 11.5,
+      fontWeight: FontWeight.w400,
+      letterSpacing: -0.2,
+      color: cInkSoft(context),
+    ),
+  );
+
+  // --- Utilisateurs ---
+
+  String _roleLabel(String role) => switch (role) {
+    'admin' => 'Admin',
+    'prof' => 'Enseignant',
+    _ => 'Étudiant',
+  };
+
+  Widget _usersTab(MockAppState state) {
+    final q = _searchQuery.trim().toLowerCase();
+    final filtered = state.users.where((u) {
+      final matchesRole = _roleFilter == 'all' || u.role == _roleFilter;
+      final matchesSearch =
+          q.isEmpty ||
+          u.nomComplet.toLowerCase().contains(q) ||
+          u.email.toLowerCase().contains(q) ||
+          (u.matricule?.toLowerCase().contains(q) ?? false);
+      return matchesRole && matchesSearch;
+    }).toList();
+
+    // Pas de grand titre ici : la liste doit commencer haut (la nav nomme déjà l'onglet).
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                  decoration: const InputDecoration(
+                    hintText: 'Rechercher',
+                    prefixIcon: Icon(AppIcons.magnifyingGlass, size: 20),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              _headerButton('Ajouter', () => _showUserDialog(state)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        FilterPills(
+          options: [
+            ('all', 'Tous · ${state.users.length}'),
+            ('admin', 'Admins · ${state.admins.length}'),
+            ('prof', 'Enseignants · ${state.profs.length}'),
+            ('etudiant', 'Étudiants · ${state.etudiants.length}'),
+          ],
+          selected: _roleFilter,
+          onSelected: (r) => setState(() => _roleFilter = r),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+            children: filtered.isEmpty
+                ? const [
+                    EmptyStateWidget(
+                      title: 'Aucun utilisateur trouvé',
+                      description: 'Aucun compte ne correspond à ces critères.',
+                    ),
+                  ]
+                : [for (final u in filtered) _userCard(state, u)],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _userCard(MockAppState state, User u) {
+    final isSelf = u.id == state.currentUser?.id;
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 14, 0, 14),
+      onTap: switch (u.role) {
+        'etudiant' => () => Navigator.pushNamed(
+          context,
+          '/student-detail',
+          arguments: u,
+        ),
+        'prof' => () => Navigator.pushNamed(
+          context,
+          '/teacher-detail',
+          arguments: u,
+        ),
+        _ => () => _showUserDialog(state, existing: u),
+      },
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InitialAvatar(name: u.nomComplet),
+          const SizedBox(width: 12),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Tableau de bord Administrateur',
-                  style: TextStyle(
-                    fontFamily: 'Georgia',
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 6),
                 Text(
-                  'FST Marrakech · ${state.seances.length} séances · ${state.classes.length} classes actives',
-                  style: const TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF9FB3C8),
-                  ),
+                  u.nomComplet,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w300,
+                    color: cInk(context),
+                  ),
                 ),
+                const SizedBox(height: 2),
+                Text(
+                  '${u.email}${u.matricule != null ? ' · ${u.matricule}' : ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: kMonoFont,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w400,
+                    letterSpacing: -0.2,
+                    color: cInkSoft(context),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                _meta([
+                  _roleLabel(u.role),
+                  ?u.groupe,
+                  if (u.role == 'etudiant')
+                    u.biometricConsent ? 'Biométrie OK' : 'Manuel / QR',
+                  if (isSelf) 'Vous',
+                ]),
               ],
             ),
           ),
-          const SizedBox(height: 16),
-          // KPI Grid
-          GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 12,
-            crossAxisSpacing: 12,
-            childAspectRatio: 1.5,
-            children: [
-              _kpiCard(
-                'Utilisateurs',
-                '${state.users.length}',
-                '${state.profs.length} profs · $totalStudents étud.',
-                Icons.people,
-                kNavy,
-              ),
-              _kpiCard(
-                'Classes',
-                '${state.classes.length}',
-                'Filières configurées',
-                Icons.class_,
-                kGold,
-              ),
-              _kpiCard(
-                'Présence globale',
-                '$ratePercent%',
-                '${state.presences.length} pointages',
-                Icons.check_circle,
-                const Color(0xFF2E7D32),
-              ),
-              _kpiCard(
-                'Réclamations',
-                '${state.pendingReclamationsCount}',
-                'En attente de validation',
-                Icons.chat_bubble_outline,
-                Colors.orange.shade700,
-              ),
-            ],
+          IconButton(
+            tooltip: 'Modifier / Rôle',
+            color: cInkSoft(context),
+            icon: const Icon(AppIcons.pencilSimple, size: 20),
+            onPressed: () => _showUserDialog(state, existing: u),
           ),
-          const SizedBox(height: 12),
-          // Consentement biométrique
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: cNavy(context).withValues(alpha: 0.15),
-                child: Icon(Icons.verified_user, color: cNavy(context)),
-              ),
-              title: Text(
-                'Consentement biométrique (Loi 09-08)',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                  color: cInk(context),
-                ),
-              ),
-              subtitle: Text(
-                '$consented / $totalStudents étudiants ont autorisé la reconnaissance faciale.',
-                style: TextStyle(fontSize: 12, color: cInkSoft(context)),
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: Text(
-                totalStudents > 0
-                    ? '${(consented / totalStudents * 100).round()}%'
-                    : '0%',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: cNavy(context),
-                ),
-              ),
-            ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: isSelf
+                ? 'Impossible de supprimer votre compte'
+                : 'Supprimer',
+            color: cInkSoft(context),
+            icon: const Icon(AppIcons.trash, size: 20),
+            onPressed: isSelf ? null : () => _confirmDeleteUser(state, u),
           ),
-          const SizedBox(height: 20),
-          // Actions rapides
+        ],
+      ),
+    );
+  }
+
+  // --- Classes ---
+
+  Widget _classesTab(MockAppState state) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      children: [
+        SectionHeader(
+          title: 'Classes & Filières',
+          subtitle:
+              '${state.classes.length} classes · ${state.etudiants.length} étudiants',
+          large: true,
+          trailing: _headerButton('Créer', () => _showCreateClassDialog(state)),
+        ),
+        const SizedBox(height: 16),
+        if (state.classes.isEmpty)
+          EmptyStateWidget(
+            title: 'Aucune classe',
+            description:
+                'Créez une première classe pour y affecter des étudiants.',
+            buttonLabel: 'Nouvelle classe',
+            onButtonPressed: () => _showCreateClassDialog(state),
+          ),
+        for (final c in state.classes) _classCard(state, c),
+      ],
+    );
+  }
+
+  Widget _classCard(MockAppState state, Classe c) {
+    final profNames = c.profIds
+        .map((id) => state.userById(id)?.nomComplet)
+        .whereType<String>()
+        .join(', ');
+    final nbStudents = c.studentIds.length;
+    final nbProfs = c.profIds.length;
+
+    return AppCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      onTap: () => Navigator.pushNamed(context, '/class-detail', arguments: c),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Text(
-            'Actions rapides',
+            '${c.nom} (${c.code})',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: getInk(context),
+              fontWeight: FontWeight.w300,
+              color: cInk(context),
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () => _showUserDialog(state),
-                  icon: const Icon(Icons.person_add, size: 18),
-                  label: const Text(
-                    'Ajouter utilisateur',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => _showCreateClassDialog(state),
-                  icon: const Icon(Icons.add_business, size: 18),
-                  label: const Text(
-                    'Créer classe',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ),
-            ],
+          const SizedBox(height: 2),
+          Text(
+            profNames.isEmpty ? 'Aucun enseignant affecté' : profNames,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w400,
+              color: cInkSoft(context),
+            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => setState(() => _selectedIndex = 1),
-                  icon: const Icon(Icons.manage_accounts, size: 18),
-                  label: const Text(
-                    'Gérer comptes',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                child: _meta([
+                  '$nbStudents étudiant${nbStudents > 1 ? 's' : ''}',
+                  '$nbProfs enseignant${nbProfs > 1 ? 's' : ''}',
+                ]),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () => setState(() => _selectedIndex = 2),
-                  icon: const Icon(Icons.groups, size: 18),
-                  label: const Text(
-                    'Effectifs classes',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+              TextButton(
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => showClassRosterSheet(context, c),
+                child: const Text('Effectif'),
               ),
             ],
           ),
@@ -254,369 +590,33 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  Widget _kpiCard(
-    String title,
-    String value,
-    String subtitle,
-    IconData icon,
-    Color color,
-  ) {
-    final effectiveColor = (color == kNavy) ? cNavy(context) : color;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                Icon(icon, color: effectiveColor, size: 20),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    title,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: cInkSoft(context),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: effectiveColor,
-              ),
-            ),
-            Text(
-              subtitle,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11, color: cInkSoft(context)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _usersTab(MockAppState state) {
-    final filtered = state.users.where((u) {
-      final matchesRole = _roleFilter == 'all' || u.role == _roleFilter;
-      final q = _searchQuery.trim().toLowerCase();
-      final matchesSearch = q.isEmpty ||
-          u.nomComplet.toLowerCase().contains(q) ||
-          u.email.toLowerCase().contains(q) ||
-          (u.matricule?.toLowerCase().contains(q) ?? false);
-      return matchesRole && matchesSearch;
-    }).toList();
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Row(
-            children: [
-              Text(
-                'Utilisateurs',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: cInk(context),
-                ),
-              ),
-              const Spacer(),
-              ElevatedButton.icon(
-                onPressed: () => _showUserDialog(state),
-                icon: const Icon(Icons.person_add, size: 18),
-                label: const Text(
-                  'Ajouter',
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            onChanged: (v) => setState(() => _searchQuery = v),
-            decoration: InputDecoration(
-              hintText: 'Rechercher par nom, email ou matricule...',
-              prefixIcon: Icon(Icons.search, color: cNavy(context)),
-              isDense: true,
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              _roleFilterChip('all', 'Tous (${state.users.length})'),
-              const SizedBox(width: 8),
-              _roleFilterChip('admin', 'Admin (${state.admins.length})'),
-              const SizedBox(width: 8),
-              _roleFilterChip('prof', 'Enseignants (${state.profs.length})'),
-              const SizedBox(width: 8),
-              _roleFilterChip(
-                'etudiant',
-                'Étudiants (${state.etudiants.length})',
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Center(
-                  child: Text(
-                    'Aucun utilisateur trouvé.',
-                    style: TextStyle(color: kInkSoft),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: filtered.length,
-                  itemBuilder: (context, i) {
-                    final u = filtered[i];
-                    return _userCard(state, u);
-                  },
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _roleFilterChip(String role, String label) {
-    final selected = _roleFilter == role;
-    return ChoiceChip(
-      label: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          color: selected ? Colors.white : cInk(context),
-          fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
-        ),
-        overflow: TextOverflow.ellipsis,
-      ),
-      selected: selected,
-      selectedColor: cNavy(context),
-      backgroundColor: cSurface(context),
-      side: BorderSide(color: selected ? cNavy(context) : cLine(context)),
-      onSelected: (_) => setState(() => _roleFilter = role),
-    );
-  }
-
-  Widget _userCard(MockAppState state, User u) {
-    Color roleColor;
-    IconData roleIcon;
-    switch (u.role) {
-      case 'admin':
-        roleColor = cNavy(context);
-        roleIcon = Icons.admin_panel_settings;
-        break;
-      case 'prof':
-        roleColor = const Color(0xFF2E7D32);
-        roleIcon = Icons.school;
-        break;
-      default:
-        roleColor = isDarkMode(context) ? const Color(0xFF60A5FA) : Colors.blue.shade700;
-        roleIcon = Icons.person;
-    }
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: roleColor.withValues(alpha: 0.18),
-          child: Icon(roleIcon, color: roleColor, size: 20),
-        ),
-        title: Text(
-          u.nomComplet,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: cInk(context),
-          ),
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${u.email}${u.matricule != null ? ' · ${u.matricule}' : ''}',
-              style: TextStyle(fontSize: 12, color: cInkSoft(context)),
-              overflow: TextOverflow.ellipsis,
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: roleColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    u.role.toUpperCase() +
-                        (u.groupe != null ? ' · ${u.groupe}' : ''),
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: roleColor,
-                    ),
-                  ),
-                ),
-                if (u.role == 'etudiant')
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: (u.biometricConsent ? Colors.green : Colors.grey)
-                          .withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      u.biometricConsent ? 'BIOMÉTRIE OK' : 'MANUEL/QR',
-                      style: TextStyle(
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        color: u.biometricConsent
-                            ? const Color(0xFF2E7D32)
-                            : cInkSoft(context),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              tooltip: 'Modifier / Rôle',
-              icon: Icon(Icons.edit, size: 18, color: cNavy(context)),
-              onPressed: () => _showUserDialog(state, existing: u),
-            ),
-            IconButton(
-              tooltip: 'Supprimer',
-              icon: const Icon(Icons.delete_outline, size: 18, color: Colors.red),
-              onPressed: () => _confirmDeleteUser(state, u),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _classesTab(MockAppState state) {
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Text(
-                'Classes & Filières',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: cInk(context),
-                ),
-              ),
-              const Spacer(),
-              ElevatedButton.icon(
-                onPressed: () => _showCreateClassDialog(state),
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text(
-                  'Nouvelle classe',
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: state.classes.length,
-            itemBuilder: (context, i) {
-              final c = state.classes[i];
-              final profNames = c.profIds
-                  .map((id) => state.userById(id)?.nomComplet)
-                  .whereType<String>()
-                  .join(', ');
-              return Card(
-                margin: const EdgeInsets.only(bottom: 12),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: cNavy(context).withValues(alpha: 0.15),
-                    child: Icon(Icons.class_, color: cNavy(context)),
-                  ),
-                  title: Text(
-                    '${c.nom} (${c.code})',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: cInk(context),
-                    ),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: Text(
-                    '${c.studentIds.length} étudiants · ${c.profIds.length} enseignant(s)'
-                    '${profNames.isNotEmpty ? '\n$profNames' : ''}',
-                    style: TextStyle(fontSize: 12, color: cInkSoft(context)),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  isThreeLine: profNames.isNotEmpty,
-                  trailing: TextButton(
-                    onPressed: () => _showClassRosterSheet(state, c),
-                    child: const Text(
-                      'Effectif',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  onTap: () => _showClassRosterSheet(state, c),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
+  // --- Dialogues & feuilles ---
 
   void _showUserDialog(MockAppState state, {User? existing}) {
     final nomCtrl = TextEditingController(text: existing?.nom ?? '');
     final prenomCtrl = TextEditingController(text: existing?.prenom ?? '');
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
-    final matriculeCtrl =
-        TextEditingController(text: existing?.matricule ?? '');
+    final matriculeCtrl = TextEditingController(
+      text: existing?.matricule ?? '',
+    );
+    final isSelf = existing != null && existing.id == state.currentUser?.id;
+    final classNames = [for (final c in state.classes) c.nom];
     String role = existing?.role ?? 'etudiant';
-    String? groupe = existing?.groupe ??
-        (state.classes.isNotEmpty ? state.classes.first.nom : 'L3 Informatique');
+    // Toujours une classe existante (ou null) : la valeur affichée est celle enregistrée.
+    String? groupe = classNames.contains(existing?.groupe)
+        ? existing!.groupe
+        : (classNames.isNotEmpty ? classNames.first : null);
     bool consent = existing?.biometricConsent ?? false;
+    String? error;
 
     showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(
-            existing == null ? 'Ajouter un utilisateur' : 'Modifier l\'utilisateur',
+            existing == null
+                ? 'Ajouter un utilisateur'
+                : 'Modifier l\'utilisateur',
             overflow: TextOverflow.ellipsis,
           ),
           content: SingleChildScrollView(
@@ -625,68 +625,88 @@ class _AdminDashboardState extends State<AdminDashboard> {
               children: [
                 TextField(
                   controller: prenomCtrl,
+                  textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(labelText: 'Prénom'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: nomCtrl,
+                  textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(labelText: 'Nom'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
                   decoration: const InputDecoration(labelText: 'Email'),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: matriculeCtrl,
-                  decoration:
-                      const InputDecoration(labelText: 'Matricule (optionnel)'),
+                  decoration: const InputDecoration(
+                    labelText: 'Matricule (optionnel)',
+                  ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: role,
-                  decoration: const InputDecoration(labelText: 'Rôle'),
+                  initialValue: role,
+                  decoration: InputDecoration(
+                    labelText: 'Rôle',
+                    helperText: isSelf
+                        ? 'Vous ne pouvez pas modifier votre propre rôle.'
+                        : null,
+                  ),
                   items: const [
-                    DropdownMenuItem(value: 'etudiant', child: Text('Étudiant')),
+                    DropdownMenuItem(
+                      value: 'etudiant',
+                      child: Text('Étudiant'),
+                    ),
                     DropdownMenuItem(value: 'prof', child: Text('Enseignant')),
                     DropdownMenuItem(
                       value: 'admin',
                       child: Text('Administrateur'),
                     ),
                   ],
-                  onChanged: (v) {
-                    if (v != null) setDialogState(() => role = v);
-                  },
+                  onChanged: isSelf
+                      ? null
+                      : (v) {
+                          if (v != null) setDialogState(() => role = v);
+                        },
                 ),
                 if (role == 'etudiant') ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    value: state.classes.any((c) => c.nom == groupe)
-                        ? groupe
-                        : (state.classes.isNotEmpty
-                            ? state.classes.first.nom
-                            : null),
-                    decoration: const InputDecoration(labelText: 'Classe / Groupe'),
-                    items: state.classes
-                        .map(
-                          (c) => DropdownMenuItem(
-                            value: c.nom,
-                            child: Text(c.nom),
-                          ),
-                        )
-                        .toList(),
+                    initialValue: groupe,
+                    decoration: const InputDecoration(
+                      labelText: 'Classe / Groupe',
+                    ),
+                    items: [
+                      for (final nom in classNames)
+                        DropdownMenuItem(value: nom, child: Text(nom)),
+                    ],
                     onChanged: (v) => setDialogState(() => groupe = v),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
                       'Consentement biométrique (Loi 09-08)',
-                      style: TextStyle(fontSize: 13),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                     value: consent,
                     onChanged: (v) => setDialogState(() => consent = v),
+                  ),
+                ],
+                if (error != null) ...[
+                  const SizedBox(height: 12),
+                  InfoBanner(
+                    text: error!,
+                    color: cDanger(ctx),
+                    background: cDangerSoft(ctx),
                   ),
                 ],
               ],
@@ -699,16 +719,31 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
             ElevatedButton(
               onPressed: () {
-                if (nomCtrl.text.trim().isEmpty ||
-                    prenomCtrl.text.trim().isEmpty ||
-                    emailCtrl.text.trim().isEmpty) {
+                final email = emailCtrl.text.trim();
+                final emailTaken = state.users.any(
+                  (u) =>
+                      u.id != existing?.id &&
+                      u.email.toLowerCase() == email.toLowerCase(),
+                );
+                final problem =
+                    nomCtrl.text.trim().isEmpty ||
+                        prenomCtrl.text.trim().isEmpty
+                    ? 'Le prénom et le nom sont obligatoires.'
+                    : !email.contains('@')
+                    ? 'Saisissez une adresse email valide.'
+                    : emailTaken
+                    ? 'Cette adresse email est déjà utilisée.'
+                    : null;
+                if (problem != null) {
+                  setDialogState(() => error = problem);
                   return;
                 }
+                HapticFeedback.lightImpact();
                 if (existing == null) {
                   state.addUser(
                     nom: nomCtrl.text,
                     prenom: prenomCtrl.text,
-                    email: emailCtrl.text,
+                    email: email,
                     role: role,
                     groupe: role == 'etudiant' ? groupe : null,
                     matricule: matriculeCtrl.text,
@@ -719,7 +754,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     existing.copyWith(
                       nom: nomCtrl.text.trim(),
                       prenom: prenomCtrl.text.trim(),
-                      email: emailCtrl.text.trim(),
+                      email: email,
                       role: role,
                       groupe: role == 'etudiant' ? groupe : null,
                       clearGroupe: role != 'etudiant',
@@ -751,7 +786,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
             child: const Text('Annuler'),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: cDangerSoft(ctx),
+              foregroundColor: cDanger(ctx),
+            ),
             onPressed: () {
               state.deleteUser(u.id);
               Navigator.pop(ctx);
@@ -769,6 +807,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final selectedProfs = <String>{
       if (state.profs.isNotEmpty) state.profs.first.id,
     };
+    String? error;
 
     showDialog<void>(
       context: context,
@@ -787,18 +826,23 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     hintText: 'Ex: Master IA & Data',
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: codeCtrl,
+                  textCapitalization: TextCapitalization.characters,
                   decoration: const InputDecoration(
                     labelText: 'Code',
                     hintText: 'Ex: M1-IAD',
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Text(
+                const SizedBox(height: 16),
+                Text(
                   'Enseignants affectés',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: cInk(ctx),
+                  ),
                 ),
                 ...state.profs.map(
                   (prof) => CheckboxListTile(
@@ -817,6 +861,14 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     },
                   ),
                 ),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  InfoBanner(
+                    text: error!,
+                    color: cDanger(ctx),
+                    background: cDangerSoft(ctx),
+                  ),
+                ],
               ],
             ),
           ),
@@ -829,8 +881,22 @@ class _AdminDashboardState extends State<AdminDashboard> {
               onPressed: () {
                 if (nomCtrl.text.trim().isEmpty ||
                     codeCtrl.text.trim().isEmpty) {
+                  setDialogState(
+                    () => error =
+                        'Le nom et le code de la classe sont obligatoires.',
+                  );
                   return;
                 }
+                final nom = nomCtrl.text.trim();
+                final code = codeCtrl.text.trim().toUpperCase();
+                if (state.classes.any((c) => c.nom == nom || c.code == code)) {
+                  setDialogState(
+                    () => error =
+                        'Une classe avec ce nom ou ce code existe déjà.',
+                  );
+                  return;
+                }
+                HapticFeedback.lightImpact();
                 state.createClass(
                   nom: nomCtrl.text,
                   code: codeCtrl.text,
@@ -841,150 +907,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
               child: const Text('Créer'),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  void _showClassRosterSheet(MockAppState state, Classe classe) {
-    final selectedStudents = Set<String>.from(classe.studentIds);
-    final selectedProfs = Set<String>.from(classe.profIds);
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => DraggableScrollableSheet(
-          initialChildSize: 0.72,
-          minChildSize: 0.45,
-          maxChildSize: 0.92,
-          expand: false,
-          builder: (ctx, scrollController) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Effectif — ${classe.nom}',
-                            style: TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                              color: getInk(context),
-                            ),
-                          ),
-                          Text(
-                            '${selectedStudents.length} étudiant(s) · ${selectedProfs.length} enseignant(s)',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: kInkSoft,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
-                    ),
-                  ],
-                ),
-              ),
-              const Divider(height: 1),
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text(
-                      'Enseignants responsables',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: getInk(context),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ...state.profs.map(
-                      (prof) => CheckboxListTile(
-                        dense: true,
-                        title: Text(prof.nomComplet),
-                        subtitle: Text(prof.email),
-                        value: selectedProfs.contains(prof.id),
-                        onChanged: (v) {
-                          setSheetState(() {
-                            if (v == true) {
-                              selectedProfs.add(prof.id);
-                            } else {
-                              selectedProfs.remove(prof.id);
-                            }
-                          });
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Étudiants inscrits',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: getInk(context),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    ...state.etudiants.map(
-                      (student) => CheckboxListTile(
-                        dense: true,
-                        title: Text(student.nomComplet),
-                        subtitle: Text(
-                          '${student.matricule ?? student.id} · ${student.groupe ?? ''}',
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        value: selectedStudents.contains(student.id),
-                        onChanged: (v) {
-                          setSheetState(() {
-                            if (v == true) {
-                              selectedStudents.add(student.id);
-                            } else {
-                              selectedStudents.remove(student.id);
-                            }
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      state.updateClassRoster(
-                        classe.id,
-                        studentIds: selectedStudents.toList(),
-                        profIds: selectedProfs.toList(),
-                      );
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Effectif mis à jour pour ${classe.nom}'),
-                          backgroundColor: kNavy,
-                        ),
-                      );
-                    },
-                    child: const Text('Enregistrer l\'effectif'),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
