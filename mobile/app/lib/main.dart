@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+
+import 'firebase_options.dart';
 import 'mock_data/mock_app_state.dart';
 import 'models/seance.dart';
 import 'models/user.dart';
@@ -11,10 +14,15 @@ import 'screens/student_detail.dart';
 import 'screens/student_home.dart';
 import 'screens/teacher_dashboard.dart';
 import 'widgets/app_theme.dart';
-import 'package:responsive_framework/responsive_framework.dart';
 import 'screens/settings_screen.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
   runApp(const SmartAbsenceApp());
 }
 
