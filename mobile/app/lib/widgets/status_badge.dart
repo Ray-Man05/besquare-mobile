@@ -1,3 +1,5 @@
+library;
+
 /// Badge de statut réutilisable (Présent, Absent, Retard, Excusé).
 import 'package:flutter/material.dart';
 
@@ -13,6 +15,7 @@ class StatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     Color bg;
     Color fg;
     IconData icon;
@@ -20,32 +23,32 @@ class StatusBadge extends StatelessWidget {
 
     switch (statut) {
       case 'present':
-        bg = const Color(0xFFE8F5E9);
-        fg = const Color(0xFF2E7D32);
+        bg = isDark ? const Color(0xFF1B381E) : const Color(0xFFE8F5E9);
+        fg = isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32);
         icon = Icons.check_circle;
         label = 'Présent';
         break;
       case 'absent':
-        bg = const Color(0xFFFFEBEE);
-        fg = const Color(0xFFC62828);
+        bg = isDark ? const Color(0xFF3C1E1E) : const Color(0xFFFFEBEE);
+        fg = isDark ? const Color(0xFFE57373) : const Color(0xFFC62828);
         icon = Icons.cancel;
         label = 'Absent';
         break;
       case 'retard':
-        bg = const Color(0xFFFFF3E0);
-        fg = const Color(0xFFF57C00);
+        bg = isDark ? const Color(0xFF3C2C1E) : const Color(0xFFFFF3E0);
+        fg = isDark ? const Color(0xFFFFB74D) : const Color(0xFFF57C00);
         icon = Icons.access_time;
         label = 'Retard';
         break;
       case 'excuse':
-        bg = const Color(0xFFF3E5F5);
-        fg = Colors.purple.shade700;
+        bg = isDark ? const Color(0xFF331E38) : const Color(0xFFF3E5F5);
+        fg = isDark ? const Color(0xFFCE93D8) : Colors.purple.shade700;
         icon = Icons.verified;
         label = 'Excusé';
         break;
       default:
-        bg = const Color(0xFFF5F5F5);
-        fg = const Color(0xFF616161);
+        bg = isDark ? const Color(0xFF2A2A2A) : const Color(0xFFF5F5F5);
+        fg = isDark ? const Color(0xFFB0BEC5) : const Color(0xFF616161);
         icon = Icons.help_outline;
         label = statut;
     }
@@ -56,7 +59,7 @@ class StatusBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: fg.withOpacity(0.3)),
+          border: Border.all(color: fg.withValues(alpha: 0.3)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -81,7 +84,7 @@ class StatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: fg.withOpacity(0.3)),
+        border: Border.all(color: fg.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

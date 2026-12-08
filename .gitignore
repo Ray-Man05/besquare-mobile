@@ -25,3 +25,6 @@ mobile/app/android/gradlew.bat
 
 # Logs
 *.log
+
+# Local Android SDK configuration
+/local.properties

@@ -105,14 +105,19 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _roleButton(String role, String label, IconData icon) {
     final isSelected = _selectedRole == role;
+    final navy = cNavy(context);
+    final inkSoft = cInkSoft(context);
+    final surface = cSurface(context);
+    final line = cLine(context);
+
     return Expanded(
       child: OutlinedButton(
         onPressed: () => setState(() => _selectedRole = role),
         style: OutlinedButton.styleFrom(
-          backgroundColor: isSelected ? kNavy.withOpacity(0.08) : Colors.white,
-          foregroundColor: isSelected ? kNavy : kInkSoft,
+          backgroundColor: isSelected ? navy.withValues(alpha: 0.15) : surface,
+          foregroundColor: isSelected ? navy : inkSoft,
           side: BorderSide(
-            color: isSelected ? kNavy : kLine,
+            color: isSelected ? navy : line,
             width: isSelected ? 2 : 1,
           ),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -121,14 +126,14 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: isSelected ? kNavy : kInkSoft, size: 20),
+            Icon(icon, color: isSelected ? navy : inkSoft, size: 20),
             const SizedBox(height: 4),
             Text(
               label,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12,
-                color: isSelected ? kNavy : kInkSoft,
+                color: isSelected ? navy : inkSoft,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.normal,
               ),
             ),
@@ -140,26 +145,29 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Widget _demoChip(String label, String role, String email, IconData icon) {
     final selected = _selectedRole == role && _emailController.text == email;
+    final navy = cNavy(context);
+    final gold = cGold(context);
     return ActionChip(
-      avatar: Icon(icon, size: 16, color: selected ? Colors.white : kNavy),
+      avatar: Icon(icon, size: 16, color: selected ? Colors.white : navy),
       label: Text(
         label,
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
-          color: selected ? Colors.white : kNavy,
+          color: selected ? Colors.white : navy,
         ),
       ),
-      backgroundColor: selected ? kNavy : kGold.withOpacity(0.18),
-      side: BorderSide(color: selected ? kNavy : kGold),
+      backgroundColor: selected ? navy : gold.withValues(alpha: 0.18),
+      side: BorderSide(color: selected ? navy : gold),
       onPressed: () => _quickFill(role, email),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: kNavy,
+      backgroundColor: isDark ? Theme.of(context).scaffoldBackgroundColor : kNavy,
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -195,7 +203,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
                 Card(
-                  color: Colors.white,
+                  color: Theme.of(context).cardColor,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
@@ -204,12 +212,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
+                        Text(
                           'Connexion',
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: kInk,
+                            color: getInk(context),
                           ),
                         ),
                         const SizedBox(height: 12),
@@ -241,9 +249,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Email',
-                            prefixIcon: Icon(Icons.email, color: kNavy),
+                            prefixIcon: Icon(Icons.email, color: cNavy(context)),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -252,7 +260,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           obscureText: _obscurePassword,
                           decoration: InputDecoration(
                             labelText: 'Mot de passe',
-                            prefixIcon: const Icon(Icons.lock, color: kNavy),
+                            prefixIcon: Icon(Icons.lock, color: cNavy(context)),
                             suffixIcon: IconButton(
                               tooltip: _obscurePassword
                                   ? 'Afficher le mot de passe'
@@ -261,7 +269,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 _obscurePassword
                                     ? Icons.visibility_outlined
                                     : Icons.visibility_off_outlined,
-                                color: kInkSoft,
+                                color: cInkSoft(context),
                               ),
                               onPressed: () => setState(
                                 () => _obscurePassword = !_obscurePassword,

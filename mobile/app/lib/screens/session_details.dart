@@ -270,10 +270,10 @@ class _SessionDetailsState extends State<SessionDetails> {
                       total > 0
                           ? '${(participation * 100).round()}% ($presentesCount/$total)'
                           : '0%',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: kNavy,
+                        color: getInk(context),
                       ),
                     ),
                   ],
@@ -402,13 +402,13 @@ class _SessionDetailsState extends State<SessionDetails> {
         style: TextStyle(
           fontSize: 11,
           fontWeight: active ? FontWeight.bold : FontWeight.normal,
-          color: active ? Colors.white : kInk,
+          color: active ? Colors.white : cInk(context),
         ),
       ),
       selected: active,
-      selectedColor: kNavy,
-      backgroundColor: Colors.white,
-      side: BorderSide(color: active ? kNavy : kLine),
+      selectedColor: cNavy(context),
+      backgroundColor: cSurface(context),
+      side: BorderSide(color: active ? cNavy(context) : cLine(context)),
       onSelected: (_) => setState(() => _statusFilter = key),
     );
   }
@@ -499,10 +499,10 @@ class _SessionDetailsState extends State<SessionDetails> {
         ),
         title: Text(
           student.nomComplet,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: kInk,
+            color: cInk(context),
           ),
         ),
         subtitle: Wrap(
@@ -510,20 +510,20 @@ class _SessionDetailsState extends State<SessionDetails> {
           children: [
             Text(
               student.matricule ?? student.groupe ?? '',
-              style: const TextStyle(fontSize: 11, color: kInkSoft),
+              style: TextStyle(fontSize: 11, color: cInkSoft(context)),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
-                color: kNavy.withOpacity(0.08),
+                color: cNavy(context).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
                 methodeLabel,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 9,
                   fontWeight: FontWeight.w600,
-                  color: kNavy,
+                  color: getInk(context),
                 ),
               ),
             ),
@@ -650,27 +650,27 @@ class _SessionDetailsState extends State<SessionDetails> {
                 child: Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor: kGold.withOpacity(0.2),
-                      child: const Icon(Icons.camera_alt, color: kNavy),
+                      backgroundColor: cGold(context).withValues(alpha: 0.25),
+                      child: Icon(Icons.camera_alt, color: cNavy(context)),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Scan Facial (IA) — Simulation',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: kNavy,
+                              color: cNavy(context),
                             ),
                           ),
                           Text(
                             '${optedInStudents.length} étudiant(s) avec consentement biométrique',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
-                              color: kInkSoft,
+                              color: cInkSoft(context),
                             ),
                           ),
                         ],
@@ -687,18 +687,18 @@ class _SessionDetailsState extends State<SessionDetails> {
                 margin: const EdgeInsets.symmetric(horizontal: 16),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: kNavy.withOpacity(0.06),
+                  color: cNavy(context).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.info_outline, size: 16, color: kNavy),
-                    SizedBox(width: 8),
+                    Icon(Icons.info_outline, size: 16, color: cNavy(context)),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         'Validation enseignante obligatoire (checked_by_human = true). '
                         'Conforme CNDP n° 478-2013.',
-                        style: TextStyle(fontSize: 11, color: kNavy),
+                        style: TextStyle(fontSize: 11, color: cNavy(context)),
                       ),
                     ),
                   ],
@@ -707,10 +707,10 @@ class _SessionDetailsState extends State<SessionDetails> {
               const SizedBox(height: 8),
               Expanded(
                 child: optedInStudents.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Text(
                           'Aucun étudiant n\'a consenti à la biométrie dans cette classe.',
-                          style: TextStyle(color: kInkSoft),
+                          style: TextStyle(color: cInkSoft(context)),
                         ),
                       )
                     : ListView.builder(
@@ -836,11 +836,11 @@ class _SessionDetailsState extends State<SessionDetails> {
                 child: Row(
                   children: [
                     CircleAvatar(
-                      backgroundColor: kNavy.withOpacity(0.1),
-                      child: const Icon(Icons.mic, color: kNavy),
+                      backgroundColor: cNavy(context).withValues(alpha: 0.12),
+                      child: Icon(Icons.mic, color: cNavy(context)),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -849,14 +849,14 @@ class _SessionDetailsState extends State<SessionDetails> {
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
-                              color: kNavy,
+                              color: cNavy(context),
                             ),
                           ),
                           Text(
                             'Reconnaissance vocale speech_to_text (Français)',
                             style: TextStyle(
                               fontSize: 11,
-                              color: kInkSoft,
+                              color: cInkSoft(context),
                             ),
                           ),
                         ],
@@ -992,21 +992,21 @@ class _SessionDetailsState extends State<SessionDetails> {
                 height: 160,
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  border: Border.all(color: kNavy, width: 2),
+                  border: Border.all(color: cNavy(context), width: 2),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Center(
+                child: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.qr_code_2, size: 100, color: kNavy),
-                      SizedBox(height: 4),
+                      Icon(Icons.qr_code_2, size: 100, color: cNavy(context)),
+                      const SizedBox(height: 4),
                       Text(
                         'SEANCE_QR_S1',
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.bold,
-                          color: kInkSoft,
+                          color: cInkSoft(context),
                         ),
                       ),
                     ],
@@ -1014,10 +1014,10 @@ class _SessionDetailsState extends State<SessionDetails> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 'Les étudiants peuvent scanner ce code QR pour valider leur présence.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: kInkSoft),
+                style: TextStyle(fontSize: 12, color: cInkSoft(context)),
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
