@@ -159,38 +159,42 @@ class _AdminDashboardState extends State<AdminDashboard> {
           Card(
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: kNavy.withOpacity(0.1),
-                child: const Icon(Icons.verified_user, color: kNavy),
+                backgroundColor: cNavy(context).withValues(alpha: 0.15),
+                child: Icon(Icons.verified_user, color: cNavy(context)),
               ),
-              title: const Text(
+              title: Text(
                 'Consentement biométrique (Loi 09-08)',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                style: TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                  color: cInk(context),
+                ),
               ),
               subtitle: Text(
                 '$consented / $totalStudents étudiants ont autorisé la reconnaissance faciale.',
-                style: const TextStyle(fontSize: 12, color: kInkSoft),
+                style: TextStyle(fontSize: 12, color: cInkSoft(context)),
                 overflow: TextOverflow.ellipsis,
               ),
               trailing: Text(
                 totalStudents > 0
                     ? '${(consented / totalStudents * 100).round()}%'
                     : '0%',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: kNavy,
+                  color: cNavy(context),
                 ),
               ),
             ),
           ),
           const SizedBox(height: 20),
           // Actions rapides
-          const Text(
+          Text(
             'Actions rapides',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: kNavy,
+              color: getInk(context),
             ),
           ),
           const SizedBox(height: 10),
@@ -257,6 +261,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     IconData icon,
     Color color,
   ) {
+    final effectiveColor = (color == kNavy) ? cNavy(context) : color;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(12),
@@ -266,15 +271,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
           children: [
             Row(
               children: [
-                Icon(icon, color: color, size: 20),
+                Icon(icon, color: effectiveColor, size: 20),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     title,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: kInkSoft,
+                      color: cInkSoft(context),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -286,13 +291,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: color,
+                color: effectiveColor,
               ),
             ),
             Text(
               subtitle,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: kInkSoft),
+              style: TextStyle(fontSize: 11, color: cInkSoft(context)),
             ),
           ],
         ),
@@ -317,12 +322,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Row(
             children: [
-              const Text(
+              Text(
                 'Utilisateurs',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: kInk,
+                  color: cInk(context),
                 ),
               ),
               const Spacer(),
@@ -341,9 +346,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: TextField(
             onChanged: (v) => setState(() => _searchQuery = v),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Rechercher par nom, email ou matricule...',
-              prefixIcon: Icon(Icons.search, color: kNavy),
+              prefixIcon: Icon(Icons.search, color: cNavy(context)),
               isDense: true,
             ),
           ),
@@ -396,15 +401,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
         label,
         style: TextStyle(
           fontSize: 12,
-          color: selected ? Colors.white : kInk,
+          color: selected ? Colors.white : cInk(context),
           fontWeight: selected ? FontWeight.w600 : FontWeight.normal,
         ),
         overflow: TextOverflow.ellipsis,
       ),
       selected: selected,
-      selectedColor: kNavy,
-      backgroundColor: Colors.white,
-      side: BorderSide(color: selected ? kNavy : kLine),
+      selectedColor: cNavy(context),
+      backgroundColor: cSurface(context),
+      side: BorderSide(color: selected ? cNavy(context) : cLine(context)),
       onSelected: (_) => setState(() => _roleFilter = role),
     );
   }
@@ -414,7 +419,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     IconData roleIcon;
     switch (u.role) {
       case 'admin':
-        roleColor = kNavy;
+        roleColor = cNavy(context);
         roleIcon = Icons.admin_panel_settings;
         break;
       case 'prof':
@@ -422,7 +427,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         roleIcon = Icons.school;
         break;
       default:
-        roleColor = Colors.blue.shade700;
+        roleColor = isDarkMode(context) ? const Color(0xFF60A5FA) : Colors.blue.shade700;
         roleIcon = Icons.person;
     }
 
@@ -430,15 +435,15 @@ class _AdminDashboardState extends State<AdminDashboard> {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: roleColor.withOpacity(0.14),
+          backgroundColor: roleColor.withValues(alpha: 0.18),
           child: Icon(roleIcon, color: roleColor, size: 20),
         ),
         title: Text(
           u.nomComplet,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            color: kInk,
+            color: cInk(context),
           ),
           overflow: TextOverflow.ellipsis,
         ),
@@ -447,7 +452,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           children: [
             Text(
               '${u.email}${u.matricule != null ? ' · ${u.matricule}' : ''}',
-              style: const TextStyle(fontSize: 12, color: kInkSoft),
+              style: TextStyle(fontSize: 12, color: cInkSoft(context)),
               overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 4),
@@ -461,7 +466,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     vertical: 2,
                   ),
                   decoration: BoxDecoration(
-                    color: roleColor.withOpacity(0.1),
+                    color: roleColor.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -482,7 +487,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     ),
                     decoration: BoxDecoration(
                       color: (u.biometricConsent ? Colors.green : Colors.grey)
-                          .withOpacity(0.12),
+                          .withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
@@ -492,7 +497,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         fontWeight: FontWeight.bold,
                         color: u.biometricConsent
                             ? const Color(0xFF2E7D32)
-                            : kInkSoft,
+                            : cInkSoft(context),
                       ),
                     ),
                   ),
@@ -505,7 +510,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           children: [
             IconButton(
               tooltip: 'Modifier / Rôle',
-              icon: const Icon(Icons.edit, size: 18, color: kNavy),
+              icon: Icon(Icons.edit, size: 18, color: cNavy(context)),
               onPressed: () => _showUserDialog(state, existing: u),
             ),
             IconButton(
@@ -526,12 +531,12 @@ class _AdminDashboardState extends State<AdminDashboard> {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              const Text(
+              Text(
                 'Classes & Filières',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: kInk,
+                  color: cInk(context),
                 ),
               ),
               const Spacer(),
@@ -560,21 +565,21 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: kNavy.withOpacity(0.1),
-                    child: const Icon(Icons.class_, color: kNavy),
+                    backgroundColor: cNavy(context).withValues(alpha: 0.15),
+                    child: Icon(Icons.class_, color: cNavy(context)),
                   ),
                   title: Text(
                     '${c.nom} (${c.code})',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      color: kInk,
+                      color: cInk(context),
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
                   subtitle: Text(
                     '${c.studentIds.length} étudiants · ${c.profIds.length} enseignant(s)'
                     '${profNames.isNotEmpty ? '\n$profNames' : ''}',
-                    style: const TextStyle(fontSize: 12, color: kInkSoft),
+                    style: TextStyle(fontSize: 12, color: cInkSoft(context)),
                     overflow: TextOverflow.ellipsis,
                   ),
                   isThreeLine: profNames.isNotEmpty,
@@ -869,10 +874,10 @@ class _AdminDashboardState extends State<AdminDashboard> {
                         children: [
                           Text(
                             'Effectif — ${classe.nom}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
-                              color: kNavy,
+                              color: getInk(context),
                             ),
                           ),
                           Text(
@@ -898,11 +903,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   controller: scrollController,
                   padding: const EdgeInsets.all(16),
                   children: [
-                    const Text(
+                    Text(
                       'Enseignants responsables',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: kNavy,
+                        color: getInk(context),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -924,11 +929,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'Étudiants inscrits',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
-                        color: kNavy,
+                        color: getInk(context),
                       ),
                     ),
                     const SizedBox(height: 6),

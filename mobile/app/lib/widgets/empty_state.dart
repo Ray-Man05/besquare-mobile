@@ -1,3 +1,5 @@
+library;
+
 /// Widget d'état vide avec icône, titre, description et bouton optionnel.
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
@@ -29,26 +31,26 @@ class EmptyStateWidget extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                color: kNavy.withOpacity(0.06),
+                color: cNavy(context).withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 48, color: kNavy),
+              child: Icon(icon, size: 48, color: cNavy(context)),
             ),
             const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: kInk,
+                color: cInk(context),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               description,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: kInkSoft),
+              style: TextStyle(fontSize: 13, color: cInkSoft(context)),
             ),
             if (buttonLabel != null && onButtonPressed != null) ...[
               const SizedBox(height: 20),

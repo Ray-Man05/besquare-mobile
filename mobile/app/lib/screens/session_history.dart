@@ -86,7 +86,7 @@ class _SessionHistoryState extends State<SessionHistory> {
                     hintText: 'Rechercher titre, salle ou classe...',
                     prefixIcon: const Icon(Icons.search, color: kNavy),
                     filled: true,
-                    fillColor: Colors.white,
+                    fillColor: Theme.of(context).cardColor,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 12,
@@ -104,7 +104,7 @@ class _SessionHistoryState extends State<SessionHistory> {
 
           // Filtres sous forme de chips
           Container(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
@@ -158,13 +158,13 @@ class _SessionHistoryState extends State<SessionHistory> {
         style: TextStyle(
           fontSize: 11,
           fontWeight: active ? FontWeight.bold : FontWeight.normal,
-          color: active ? Colors.white : kInk,
+          color: active ? Colors.white : getInk(context),
         ),
       ),
       selected: active,
       selectedColor: kNavy,
-      backgroundColor: Colors.white,
-      side: BorderSide(color: active ? kNavy : kLine),
+      backgroundColor: Theme.of(context).cardColor,
+      side: BorderSide(color: active ? kNavy : Theme.of(context).dividerColor),
       onSelected: (_) => setState(() => _filter = key),
     );
   }
@@ -209,20 +209,20 @@ class _SessionHistoryState extends State<SessionHistory> {
                       children: [
                         Text(
                           seance.titre,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: kInk,
+                            color: getInk(context),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           '${classe?.nom ?? seance.classeId}'
                           '${seance.salle != null ? ' · Salle ${seance.salle}' : ''}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: kNavy,
+                            color: getInk(context),
                           ),
                         ),
                       ],

@@ -234,9 +234,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       width: double.infinity,
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: kLine),
+        border: Border.all(color: Theme.of(context).dividerColor),
         boxShadow: [
           BoxShadow(
             color: kNavy.withOpacity(0.04),
@@ -256,12 +256,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             child: const Icon(Icons.event_available, size: 42, color: kNavy),
           ),
           const SizedBox(height: 14),
-          const Text(
+          Text(
             'Prêt à démarrer un cours ?',
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: kNavy,
+              color: getInk(context),
             ),
           ),
           const SizedBox(height: 6),
@@ -462,9 +462,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: kLine),
+            border: Border.all(color: Theme.of(context).dividerColor),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -478,10 +478,10 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   ),
                   Text(
                     '${(participation * 100).round()}% ($presentsCount/$total)',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
-                      color: kNavy,
+                      color: getInk(context),
                     ),
                   ),
                 ],
@@ -588,7 +588,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                       children: [
                         CircleAvatar(
                           radius: 12,
-                          backgroundColor: color.withOpacity(0.12),
+                          backgroundColor: color.withValues(alpha: 0.18),
                           child: Text(
                             e.prenom.isNotEmpty ? e.prenom[0] : '?',
                             style: TextStyle(
@@ -603,10 +603,10 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                           child: Text(
                             e.nomComplet,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: kInk,
+                              color: cInk(context),
                             ),
                           ),
                         ),
@@ -637,12 +637,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Row(
             children: [
-              const Text(
+              Text(
                 'Mes Séances',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: kInk,
+                  color: cInk(context),
                 ),
               ),
               const SizedBox(width: 8),
@@ -658,7 +658,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                         selectedColor: kNavy,
                         labelStyle: TextStyle(
                           fontSize: 11,
-                          color: _sessionFilter == 'all' ? Colors.white : kInk,
+                          color: _sessionFilter == 'all' ? Colors.white : getInk(context),
                         ),
                         onSelected: (_) => setState(() => _sessionFilter = 'all'),
                       ),
@@ -669,7 +669,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                         selectedColor: kNavy,
                         labelStyle: TextStyle(
                           fontSize: 11,
-                          color: _sessionFilter == 'open' ? Colors.white : kInk,
+                          color: _sessionFilter == 'open' ? Colors.white : getInk(context),
                         ),
                         onSelected: (_) => setState(() => _sessionFilter = 'open'),
                       ),
@@ -680,7 +680,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                         selectedColor: kNavy,
                         labelStyle: TextStyle(
                           fontSize: 11,
-                          color: _sessionFilter == 'closed' ? Colors.white : kInk,
+                          color: _sessionFilter == 'closed' ? Colors.white : getInk(context),
                         ),
                         onSelected: (_) => setState(() => _sessionFilter = 'closed'),
                       ),
@@ -717,20 +717,20 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                       child: ListTile(
                         leading: CircleAvatar(
                           backgroundColor: s.estOuverte
-                              ? kGold.withOpacity(0.25)
-                              : kNavy.withOpacity(0.1),
+                              ? cGold(context).withValues(alpha: 0.25)
+                              : cNavy(context).withValues(alpha: 0.15),
                           child: Icon(
                             s.estOuverte ? Icons.play_circle : Icons.event_available,
-                            color: s.estOuverte ? const Color(0xFF6B5310) : kNavy,
+                            color: s.estOuverte ? cGold(context) : cNavy(context),
                           ),
                         ),
                         title: Text(
                           s.titre,
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: kInk,
+                            color: cInk(context),
                           ),
                         ),
                         subtitle: Text(
@@ -738,7 +738,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                           '${s.salle != null ? ' · ${s.salle}' : ''}',
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
-                          style: const TextStyle(fontSize: 12, color: kInkSoft),
+                          style: TextStyle(fontSize: 12, color: cInkSoft(context)),
                         ),
                         trailing: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -751,8 +751,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                               ),
                               decoration: BoxDecoration(
                                 color: s.estOuverte
-                                    ? kGold.withOpacity(0.25)
-                                    : kLine.withOpacity(0.6),
+                                    ? cGold(context).withValues(alpha: 0.25)
+                                    : cLine(context).withValues(alpha: 0.6),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Text(
@@ -761,18 +761,18 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
                                   color: s.estOuverte
-                                      ? const Color(0xFF5A440C)
-                                      : kInkSoft,
+                                      ? cGold(context)
+                                      : cInkSoft(context),
                                 ),
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               '$taux% ($presentes/$total)',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
-                                color: kNavy,
+                                color: getInk(context),
                               ),
                             ),
                           ],
@@ -815,9 +815,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
           child: TextField(
             onChanged: (v) => setState(() => _studentSearch = v),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Rechercher par nom ou matricule...',
-              prefixIcon: Icon(Icons.search, color: kNavy),
+              prefixIcon: Icon(Icons.search, color: cNavy(context)),
               isDense: true,
             ),
           ),
@@ -833,7 +833,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                 selectedColor: kNavy,
                 labelStyle: TextStyle(
                   fontSize: 11,
-                  color: _selectedClassId == 'all' ? Colors.white : kInk,
+                  color: _selectedClassId == 'all' ? Colors.white : getInk(context),
                 ),
                 onSelected: (_) => setState(() => _selectedClassId = 'all'),
               ),
@@ -847,7 +847,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     selectedColor: kNavy,
                     labelStyle: TextStyle(
                       fontSize: 11,
-                      color: _selectedClassId == c.id ? Colors.white : kInk,
+                      color: _selectedClassId == c.id ? Colors.white : getInk(context),
                     ),
                     onSelected: (_) => setState(() => _selectedClassId = c.id),
                   ),
@@ -877,12 +877,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         leading: CircleAvatar(
-                          backgroundColor: kNavy.withOpacity(0.1),
+                          backgroundColor: cNavy(context).withValues(alpha: 0.15),
                           child: Text(
                             e.prenom.isNotEmpty ? e.prenom[0] : '?',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: kNavy,
+                              color: cNavy(context),
                             ),
                           ),
                         ),
@@ -890,16 +890,16 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                           e.nomComplet,
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontWeight: FontWeight.w600,
-                            color: kInk,
+                            color: cInk(context),
                           ),
                         ),
                         subtitle: Text(
                           '${e.groupe ?? ''} · ${e.matricule ?? ''} · $abs abs.',
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
-                          style: const TextStyle(fontSize: 11, color: kInkSoft),
+                          style: TextStyle(fontSize: 11, color: cInkSoft(context)),
                         ),
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -914,7 +914,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                                     : const Color(0xFFC62828),
                               ),
                             ),
-                            const Icon(Icons.chevron_right, color: kInkSoft),
+                            Icon(Icons.chevron_right, color: cInkSoft(context)),
                           ],
                         ),
                         onTap: () {
@@ -946,12 +946,12 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Row(
             children: [
-              const Text(
+              Text(
                 'Réclamations',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: kInk,
+                  color: cInk(context),
                 ),
               ),
               const SizedBox(width: 8),
@@ -968,7 +968,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                         labelStyle: TextStyle(
                           fontSize: 11,
                           color:
-                              _reclamationFilter == 'pending' ? Colors.white : kInk,
+                              _reclamationFilter == 'pending' ? Colors.white : getInk(context),
                         ),
                         onSelected: (_) =>
                             setState(() => _reclamationFilter = 'pending'),
@@ -980,7 +980,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                         selectedColor: kNavy,
                         labelStyle: TextStyle(
                           fontSize: 11,
-                          color: _reclamationFilter == 'all' ? Colors.white : kInk,
+                          color: _reclamationFilter == 'all' ? Colors.white : getInk(context),
                         ),
                         onSelected: (_) => setState(() => _reclamationFilter = 'all'),
                       ),
@@ -1044,10 +1044,10 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     student?.nomComplet ?? r.etudiantId,
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: kInk,
+                      color: cInk(context),
                     ),
                   ),
                 ),
@@ -1077,16 +1077,16 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               '${seance?.titre ?? r.seanceId} · ${r.raison ?? 'Réclamation'}',
               overflow: TextOverflow.ellipsis,
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: kNavy,
+                color: getInk(context),
               ),
             ),
             const SizedBox(height: 6),
             Text(
               r.text,
-              style: const TextStyle(fontSize: 13, color: kInk),
+              style: TextStyle(fontSize: 13, color: getInk(context)),
             ),
             if (r.reviewReason != null) ...[
               const SizedBox(height: 8),
