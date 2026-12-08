@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1058005402757",
+    "project_id": "mobile-minip---fst-marrakech",
+    "storage_bucket": "mobile-minip---fst-marrakech.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1058005402757:android:6f3407f04e7d85231c55ec",
+        "android_client_info": {
+          "package_name": "com.fstmarrakech.smart_absence"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAoRjE7pn7mUIQM-oLAPWmwo0O9st3vR9I"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
