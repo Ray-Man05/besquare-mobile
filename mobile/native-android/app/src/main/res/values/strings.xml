@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mobile MiniP</string>
+    <string name="native_build_label">NATIVE ANDROID • KOTLIN / XML</string>
+    <string name="native_intro">A separate Android implementation of Mobile MiniP, built with Kotlin and native Android views.</string>
+    <string name="native_scope_title">Foundation milestone</string>
+    <string name="native_scope_body">The project structure is in place. The next milestones will reproduce the validated Flutter design and workflows without changing the requirements defined by the official Cahier des Charges.</string>
+</resources>

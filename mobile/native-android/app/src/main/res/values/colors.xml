@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bs_primary">#2F466F</color>
+    <color name="bs_accent">#E4E3BC</color>
+    <color name="bs_accent_soft">#F0EFD9</color>
+    <color name="bs_background">#F7F5F1</color>
+    <color name="bs_surface">#FFFFFF</color>
+    <color name="bs_ink">#050315</color>
+    <color name="bs_ink_soft">#5F5D70</color>
+    <color name="bs_line">#E8EBED</color>
+</resources>
