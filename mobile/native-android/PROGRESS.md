@@ -19,13 +19,13 @@ This file is updated at each meaningful implementation milestone. Status describ
 - [x] Added a separate application ID so Flutter and native variants can coexist.
 - [x] Added native project setup documentation.
 - [x] Added this progress log and linked both implementation tracks from the root README.
+- [x] Added the Gradle 9.5 wrapper scripts, wrapper JAR, and distribution configuration.
 
 ### Pending
 
 - [ ] Open and sync the project in Android Studio.
 - [ ] Run `assembleDebug` with the local Android SDK.
 - [ ] Confirm the generated APK installs and launches on an Android device.
-- [ ] Complete and verify the Gradle wrapper files if they are not present in the checkout.
 
 ### Flutter vs Native — Phase 1
 
@@ -88,7 +88,7 @@ This file is updated at each meaningful implementation milestone. Status describ
 
 | Date | Milestone | Result |
 |---|---|---|
-| 2026-12-12 | Initial native foundation and documentation | Files added; local build validation pending |
+| 2026-12-12 | Initial native foundation, Gradle wrapper, and documentation | Files added; local build validation pending |
 
 ## Validation record
 
