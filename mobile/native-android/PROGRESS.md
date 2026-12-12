@@ -5,8 +5,9 @@ This file is updated at each meaningful implementation milestone. Status describ
 ## Overall status
 
 - Current phase: **Phase 1 — Native project foundation**
-- Implementation: **Initial scaffold committed to the working branch**
-- Build validation: **Pending local Android Studio / SDK build**
+- Implementation: **Initial scaffold and build configuration committed to the working branch; local build compatibility correction pending commit**
+- Build validation: **Debug build successful with Gradle 9.5.0 and the local Android SDK**
+- Device validation: **APK installation successful; launch event sent through ADB**
 - Flutter application: **Preserved in `mobile/app/`**
 
 ## Phase 1 — Project foundation
@@ -14,18 +15,24 @@ This file is updated at each meaningful implementation milestone. Status describ
 ### Completed in this milestone
 
 - [x] Added a standalone Gradle Android project under `mobile/native-android/`.
-- [x] Added Kotlin as the application language.
+- [x] Added Kotlin as the application language using AGP 9 built-in Kotlin support.
 - [x] Added an XML-based launcher screen and Android resource structure.
 - [x] Added a separate application ID so Flutter and native variants can coexist.
 - [x] Added native project setup documentation.
 - [x] Added this progress log and linked both implementation tracks from the root README.
 - [x] Added the Gradle 9.5 wrapper scripts, wrapper JAR, and distribution configuration.
+- [x] Migrated the build configuration to AGP 9 built-in Kotlin support.
+- [x] Successfully executed `./gradlew clean assembleDebug`.
+- [x] Generated `app/build/outputs/apk/debug/app-debug.apk`.
+- [x] Successfully installed the debug APK on a connected Android device using ADB.
+- [x] Sent a launch event to the application using Android Monkey.
 
 ### Pending
 
 - [ ] Open and sync the project in Android Studio.
-- [ ] Run `assembleDebug` with the local Android SDK.
-- [ ] Confirm the generated APK installs and launches on an Android device.
+- [ ] Visually confirm that the launcher screen displays correctly on the Android device.
+- [ ] Verify runtime stability and check for application crashes.
+- [ ] Add and execute dedicated automated tests.
 
 ### Flutter vs Native — Phase 1
 
@@ -35,6 +42,8 @@ This file is updated at each meaningful implementation milestone. Status describ
 - **Native Android:** The first screen is described in an XML layout and displayed by an Android Activity.
 - **Flutter:** Dependencies are declared in `pubspec.yaml`.
 - **Native Android:** Android build plugins and dependencies are declared in Gradle Kotlin DSL files.
+- **Flutter:** Android packaging relies on Flutter's Gradle integration.
+- **Native Android:** Kotlin is supported through AGP 9 built-in Kotlin support, without the external Kotlin Android Gradle plugin.
 
 ## Phase 2 — Design system
 
@@ -88,8 +97,20 @@ This file is updated at each meaningful implementation milestone. Status describ
 
 | Date | Milestone | Result |
 |---|---|---|
-| 2026-12-12 | Initial native foundation, Gradle wrapper, and documentation | Files added; local build validation pending |
+| 2026-12-12 | Initial native foundation, Gradle wrapper, and documentation | Project scaffold and documentation added. |
+| 2026-12-12 | AGP 9 built-in Kotlin migration | Removed the incompatible external Kotlin Android plugin configuration. |
+| 2026-12-12 | Local native build validation | `clean assembleDebug` successful; debug APK generated. |
+| 2026-12-12 | Android device installation | ADB installation successful; launch event sent through Android Monkey. |
 
 ## Validation record
 
-No native build or device test is recorded as passed yet. Add the exact command, environment, and result here after local verification.
+| Check | Command | Result |
+|---|---|---|
+| Gradle version | `./gradlew --version` | Gradle 9.5.0; OpenJDK 21 |
+| Debug build | `./gradlew clean assembleDebug` | BUILD SUCCESSFUL |
+| APK generation | `find app/build/outputs/apk/debug -type f -name "*.apk"` | Debug APK found |
+| Device installation | `adb install -r app/build/outputs/apk/debug/app-debug.apk` | Success |
+| Launch event | `adb shell monkey -p com.fstmarrakech.mobileminip.nativeapp 1` | One event injected |
+| Package verification | `adb shell pm list packages` | Application package found |
+
+**Validation limitations:** The launch event confirms that a launch request was sent, not that the UI was visually inspected or that the application is crash-free. Android Studio synchronization and automated tests have not yet been recorded as passed.
