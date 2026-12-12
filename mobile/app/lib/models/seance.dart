@@ -1,4 +1,6 @@
-/// Séance de présence créée par un enseignant.
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Séance de présence créée par un enseignant, document `sessions/{id}`.
 class Seance {
   final String id;
   final String titre;
@@ -59,15 +61,15 @@ class Seance {
     );
   }
 
-  factory Seance.fromMap(Map<String, dynamic> map) {
+  factory Seance.fromMap(String id, Map<String, dynamic> map) {
     return Seance(
-      id: map['id'] as String,
+      id: id,
       titre: map['titre'] as String,
       classeId: map['classeId'] as String,
       profId: map['profId'] as String,
-      debut: DateTime.parse(map['debut'] as String),
-      fin: map['fin'] != null ? DateTime.parse(map['fin'] as String) : null,
-      dureeMinutes: map['dureeMinutes'] as int? ?? 180,
+      debut: (map['debut'] as Timestamp).toDate(),
+      fin: (map['fin'] as Timestamp?)?.toDate(),
+      dureeMinutes: map['dureeMinutes'] as int? ?? 120,
       maxDureeMinutes: map['maxDureeMinutes'] as int? ?? 180,
       statut: map['statut'] as String? ?? 'ouverte',
       salle: map['salle'] as String?,
@@ -75,24 +77,19 @@ class Seance {
     );
   }
 
+  // Firestore stocke les DateTime comme des Timestamp.
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'titre': titre,
       'classeId': classeId,
       'profId': profId,
-      'debut': debut.toIso8601String(),
-      'fin': fin?.toIso8601String(),
+      'debut': debut,
+      'fin': fin,
       'dureeMinutes': dureeMinutes,
       'maxDureeMinutes': maxDureeMinutes,
       'statut': statut,
       'salle': salle,
       'ouverteJusquaArret': ouverteJusquaArret,
     };
-  }
-
-  @override
-  String toString() {
-    return 'Seance(id: $id, $titre, $statut)';
   }
 }

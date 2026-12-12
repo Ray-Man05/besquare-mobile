@@ -1,4 +1,6 @@
-/// Réclamation d'un étudiant sur une absence.
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Réclamation d'un étudiant sur une absence ou un retard, document `complaints/{id}`.
 class Reclamation {
   final String id;
   final String etudiantId;
@@ -56,40 +58,33 @@ class Reclamation {
     );
   }
 
-  factory Reclamation.fromMap(Map<String, dynamic> map) {
+  factory Reclamation.fromMap(String id, Map<String, dynamic> map) {
     return Reclamation(
-      id: map['id'] as String,
+      id: id,
       etudiantId: map['etudiantId'] as String,
       seanceId: map['seanceId'] as String,
       text: map['text'] as String,
       raison: map['raison'] as String?,
       statut: map['statut'] as String? ?? 'pending',
-      dateReclamation: DateTime.parse(map['dateReclamation'] as String),
+      dateReclamation: (map['dateReclamation'] as Timestamp).toDate(),
       reviewedBy: map['reviewedBy'] as String?,
-      reviewedAt: map['reviewedAt'] != null
-          ? DateTime.parse(map['reviewedAt'] as String)
-          : null,
+      reviewedAt: (map['reviewedAt'] as Timestamp?)?.toDate(),
       reviewReason: map['reviewReason'] as String?,
     );
   }
 
+  // Firestore stocke les DateTime comme des Timestamp.
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'etudiantId': etudiantId,
       'seanceId': seanceId,
       'text': text,
       'raison': raison,
       'statut': statut,
-      'dateReclamation': dateReclamation.toIso8601String(),
+      'dateReclamation': dateReclamation,
       'reviewedBy': reviewedBy,
-      'reviewedAt': reviewedAt?.toIso8601String(),
+      'reviewedAt': reviewedAt,
       'reviewReason': reviewReason,
     };
-  }
-
-  @override
-  String toString() {
-    return 'Reclamation(id: $id, statut: $statut)';
   }
 }

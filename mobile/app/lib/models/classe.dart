@@ -1,4 +1,7 @@
-/// Classe académique (filière / groupe d'étudiants).
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Classe académique (filière / groupe d'étudiants), document `classes/{id}`.
+/// [nom] est la clé de jointure avec `User.groupe`.
 class Classe {
   final String id;
   final String nom;
@@ -34,30 +37,25 @@ class Classe {
     );
   }
 
-  factory Classe.fromMap(Map<String, dynamic> map) {
+  factory Classe.fromMap(String id, Map<String, dynamic> map) {
     return Classe(
-      id: map['id'] as String,
+      id: id,
       nom: map['nom'] as String,
       code: map['code'] as String,
       profIds: List<String>.from(map['profIds'] as List? ?? const []),
       studentIds: List<String>.from(map['studentIds'] as List? ?? const []),
-      createdAt: map['createdAt'] != null
-          ? DateTime.parse(map['createdAt'] as String)
-          : null,
+      createdAt: (map['createdAt'] as Timestamp?)?.toDate(),
     );
   }
 
+  // Firestore stocke les DateTime comme des Timestamp.
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'nom': nom,
       'code': code,
       'profIds': profIds,
       'studentIds': studentIds,
-      'createdAt': createdAt?.toIso8601String(),
+      'createdAt': createdAt,
     };
   }
-
-  @override
-  String toString() => 'Classe(id: $id, $code - $nom)';
 }

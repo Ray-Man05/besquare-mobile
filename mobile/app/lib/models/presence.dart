@@ -1,4 +1,7 @@
-/// Enregistrement de présence d'un étudiant pour une séance.
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Présence d'un étudiant à une séance, document `attendance/{seanceId}_{etudiantId}`.
+/// L'identifiant déterministe fait qu'un nouveau pointage remplace l'ancien.
 class Presence {
   final String id;
   final String etudiantId;
@@ -22,21 +25,8 @@ class Presence {
     this.modelVersion,
   });
 
-  /// Code couleur hexadécimal associé au statut (pour l'interface).
-  String get statutColorHex {
-    switch (statut) {
-      case 'present':
-        return '#2E7D32'; // vert
-      case 'absent':
-        return '#C62828'; // rouge
-      case 'retard':
-        return '#F57C00'; // orange
-      case 'excuse':
-        return '#7B1FA2'; // violet
-      default:
-        return '#616161'; // gris
-    }
-  }
+  static String idFor(String seanceId, String etudiantId) =>
+      '${seanceId}_$etudiantId';
 
   String get methodeLibelle {
     switch (methode) {
@@ -49,21 +39,6 @@ class Presence {
       case 'manuel':
       default:
         return 'Manuel';
-    }
-  }
-
-  String get statutLibelle {
-    switch (statut) {
-      case 'present':
-        return 'Présent';
-      case 'absent':
-        return 'Absent';
-      case 'retard':
-        return 'Retard';
-      case 'excuse':
-        return 'Excusé';
-      default:
-        return statut;
     }
   }
 
@@ -95,36 +70,31 @@ class Presence {
     );
   }
 
-  factory Presence.fromMap(Map<String, dynamic> map) {
+  factory Presence.fromMap(String id, Map<String, dynamic> map) {
     return Presence(
-      id: map['id'] as String,
+      id: id,
       etudiantId: map['etudiantId'] as String,
       seanceId: map['seanceId'] as String,
       statut: map['statut'] as String,
       methode: map['methode'] as String,
-      timestamp: DateTime.parse(map['timestamp'] as String),
+      timestamp: (map['timestamp'] as Timestamp).toDate(),
       checkedByHuman: map['checkedByHuman'] as bool? ?? false,
       score: (map['score'] as num?)?.toDouble(),
       modelVersion: map['modelVersion'] as String?,
     );
   }
 
+  // Firestore stocke les DateTime comme des Timestamp.
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'etudiantId': etudiantId,
       'seanceId': seanceId,
       'statut': statut,
       'methode': methode,
-      'timestamp': timestamp.toIso8601String(),
+      'timestamp': timestamp,
       'checkedByHuman': checkedByHuman,
       'score': score,
       'modelVersion': modelVersion,
     };
-  }
-
-  @override
-  String toString() {
-    return 'Presence(id: $id, etudiant: $etudiantId, $statut via $methode)';
   }
 }

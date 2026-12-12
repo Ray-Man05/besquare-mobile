@@ -1,11 +1,12 @@
 /// Utilisateur du système : administrateur, enseignant ou étudiant.
+/// Document `users/{uid}` : l'identifiant est l'uid du compte Firebase Auth.
 class User {
   final String id;
   final String nom;
   final String prenom;
   final String email;
   final String role; // 'admin', 'prof', 'etudiant'
-  final String? groupe; // uniquement pour les étudiants
+  final String? groupe; // nom de la classe, uniquement pour les étudiants
   final String? matricule;
   final bool biometricConsent;
 
@@ -23,7 +24,6 @@ class User {
   String get nomComplet => '$prenom $nom';
 
   User copyWith({
-    String? id,
     String? nom,
     String? prenom,
     String? email,
@@ -35,7 +35,7 @@ class User {
     bool? biometricConsent,
   }) {
     return User(
-      id: id ?? this.id,
+      id: id,
       nom: nom ?? this.nom,
       prenom: prenom ?? this.prenom,
       email: email ?? this.email,
@@ -46,9 +46,9 @@ class User {
     );
   }
 
-  factory User.fromMap(Map<String, dynamic> map) {
+  factory User.fromMap(String id, Map<String, dynamic> map) {
     return User(
-      id: map['id'] as String,
+      id: id,
       nom: map['nom'] as String,
       prenom: map['prenom'] as String,
       email: map['email'] as String,
@@ -61,7 +61,6 @@ class User {
 
   Map<String, dynamic> toMap() {
     return {
-      'id': id,
       'nom': nom,
       'prenom': prenom,
       'email': email,
@@ -70,10 +69,5 @@ class User {
       'matricule': matricule,
       'biometricConsent': biometricConsent,
     };
-  }
-
-  @override
-  String toString() {
-    return 'User(id: $id, $nomComplet, $role)';
   }
 }
