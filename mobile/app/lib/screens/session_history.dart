@@ -4,12 +4,11 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/seance.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/ui.dart';
-import 'class_detail.dart' show attendanceRate;
 import '../widgets/app_icons.dart';
 
 class SessionHistory extends StatefulWidget {
@@ -25,7 +24,7 @@ class _SessionHistoryState extends State<SessionHistory> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
+    final state = context.watch<AppState>();
     final now = DateTime.now();
 
     // Un prof ne voit que ses séances ; sans session connectée (tests), toutes.
@@ -102,7 +101,7 @@ class _SessionHistoryState extends State<SessionHistory> {
     );
   }
 
-  Widget _seanceCard(MockAppState state, Seance seance) {
+  Widget _seanceCard(AppState state, Seance seance) {
     final presences = state.presencesForSession(seance.id);
     final classe = state.classById(seance.classeId);
     final open = seance.estOuverte;

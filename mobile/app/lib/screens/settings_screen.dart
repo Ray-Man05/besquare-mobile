@@ -4,7 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../widgets/ui.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -12,7 +12,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
+    final state = context.watch<AppState>();
     return Scaffold(
       appBar: AppBar(title: const Text('Paramètres')),
       body: ListView(

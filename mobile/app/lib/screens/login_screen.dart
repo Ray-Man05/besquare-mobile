@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 import '../widgets/app_icons.dart';
@@ -62,28 +62,19 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     setState(() => _isLoading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    if (!mounted) return;
-
-    final user = context.read<MockAppState>().login(_emailController.text);
-    setState(() => _isLoading = false);
-    if (user == null) {
-      HapticFeedback.mediumImpact();
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Aucun compte ne correspond à cet email.'),
-        ),
-      );
+    final error = await context.read<AppState>().signIn(
+      _emailController.text,
+      _passwordController.text,
+    );
+    // Connexion réussie : l'écran du rôle remplace celui-ci.
+    if (error == null) {
+      HapticFeedback.lightImpact();
       return;
     }
-    HapticFeedback.lightImpact();
-
-    final route = switch (user.role) {
-      'admin' => '/admin-dashboard',
-      'prof' => '/teacher-dashboard',
-      _ => '/student-home',
-    };
-    Navigator.pushReplacementNamed(context, route, arguments: user);
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    HapticFeedback.mediumImpact();
+    messenger.showSnackBar(SnackBar(content: Text(error)));
   }
 
   Widget _brandHeader() {

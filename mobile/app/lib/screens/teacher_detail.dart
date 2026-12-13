@@ -4,7 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/user.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
@@ -19,7 +19,7 @@ class TeacherDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
+    final state = context.watch<AppState>();
     final p = state.userById(prof.id) ?? prof;
     final seances = state.sessionsForProf(p.id);
     final seanceIds = {for (final s in seances) s.id};

@@ -4,8 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/demo_data.dart';
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/presence.dart';
 import '../models/user.dart';
 import '../widgets/app_theme.dart';
@@ -15,21 +14,14 @@ import '../widgets/status_badge.dart';
 import '../widgets/ui.dart';
 
 class StudentDetail extends StatelessWidget {
-  final User? etudiant;
+  final User etudiant;
 
-  const StudentDetail({super.key, this.etudiant});
+  const StudentDetail({super.key, required this.etudiant});
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
-    final routeUser = ModalRoute.of(context)?.settings.arguments as User?;
-    final target =
-        etudiant ??
-        routeUser ??
-        (state.etudiants.isNotEmpty
-            ? state.etudiants.first
-            : DemoData.etudiant1);
-    final student = state.userById(target.id) ?? target;
+    final state = context.watch<AppState>();
+    final student = state.userById(etudiant.id) ?? etudiant;
 
     final presences = state.presencesForStudent(student.id);
     final taux = state.tauxPresenceForStudent(student.id);
@@ -209,7 +201,7 @@ class StudentDetail extends StatelessWidget {
   }
 
   /// Groupe en lien souligné vers la fiche classe (texte seul si aucune classe ne porte ce nom).
-  Widget _groupLink(BuildContext context, MockAppState state, String groupe) {
+  Widget _groupLink(BuildContext context, AppState state, String groupe) {
     final classe = state.classes.where((c) => c.nom == groupe).firstOrNull;
     final soft = Colors.white.withValues(alpha: 0.8);
     final text = Text(
@@ -244,7 +236,7 @@ class StudentDetail extends StatelessWidget {
     );
   }
 
-  Widget _presenceTile(BuildContext context, MockAppState state, Presence p) {
+  Widget _presenceTile(BuildContext context, AppState state, Presence p) {
     final seance = state.seanceById(p.seanceId);
 
     return AppCard(
