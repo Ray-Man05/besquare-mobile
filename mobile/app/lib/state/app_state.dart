@@ -55,12 +55,14 @@ String errorMessage(Object error) {
 typedef _Json = Map<String, dynamic>;
 
 class AppState extends ChangeNotifier {
-  AppState() {
+  AppState({FirebaseAuth? auth, FirebaseFirestore? firestore})
+    : _auth = auth ?? FirebaseAuth.instance,
+      _db = firestore ?? FirebaseFirestore.instance {
     _restoreSession();
   }
 
-  final _auth = FirebaseAuth.instance;
-  final _db = FirebaseFirestore.instance;
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _db;
   final List<StreamSubscription<Object?>> _subscriptions = [];
 
   bool _sessionRestored = false;
