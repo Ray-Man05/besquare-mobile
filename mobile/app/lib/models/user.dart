@@ -26,7 +26,6 @@ class User {
   User copyWith({
     String? nom,
     String? prenom,
-    String? email,
     String? role,
     String? groupe,
     bool clearGroupe = false,
@@ -38,7 +37,7 @@ class User {
       id: id,
       nom: nom ?? this.nom,
       prenom: prenom ?? this.prenom,
-      email: email ?? this.email,
+      email: email,
       role: role ?? this.role,
       groupe: clearGroupe ? null : (groupe ?? this.groupe),
       matricule: clearMatricule ? null : (matricule ?? this.matricule),

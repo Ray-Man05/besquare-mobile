@@ -23,29 +23,6 @@ class AppNotification {
     required this.createdAt,
   });
 
-  AppNotification copyWith({
-    String? id,
-    String? userId,
-    String? type,
-    String? title,
-    String? body,
-    String? entityId,
-    bool clearEntityId = false,
-    bool? read,
-    DateTime? createdAt,
-  }) {
-    return AppNotification(
-      id: id ?? this.id,
-      userId: userId ?? this.userId,
-      type: type ?? this.type,
-      title: title ?? this.title,
-      body: body ?? this.body,
-      entityId: clearEntityId ? null : (entityId ?? this.entityId),
-      read: read ?? this.read,
-      createdAt: createdAt ?? this.createdAt,
-    );
-  }
-
   factory AppNotification.fromMap(String id, Map<String, dynamic> map) {
     return AppNotification(
       id: id,

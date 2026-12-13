@@ -19,24 +19,6 @@ class Classe {
     this.createdAt,
   });
 
-  Classe copyWith({
-    String? id,
-    String? nom,
-    String? code,
-    List<String>? profIds,
-    List<String>? studentIds,
-    DateTime? createdAt,
-  }) {
-    return Classe(
-      id: id ?? this.id,
-      nom: nom ?? this.nom,
-      code: code ?? this.code,
-      profIds: profIds ?? List<String>.from(this.profIds),
-      studentIds: studentIds ?? List<String>.from(this.studentIds),
-      createdAt: createdAt ?? this.createdAt,
-    );
-  }
-
   factory Classe.fromMap(String id, Map<String, dynamic> map) {
     return Classe(
       id: id,

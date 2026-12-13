@@ -31,36 +31,6 @@ class Seance {
   bool get estOuverte => statut == 'ouverte';
   bool get estFermee => statut == 'fermee';
 
-  Seance copyWith({
-    String? id,
-    String? titre,
-    String? classeId,
-    String? profId,
-    DateTime? debut,
-    DateTime? fin,
-    bool clearFin = false,
-    int? dureeMinutes,
-    int? maxDureeMinutes,
-    String? statut,
-    String? salle,
-    bool clearSalle = false,
-    bool? ouverteJusquaArret,
-  }) {
-    return Seance(
-      id: id ?? this.id,
-      titre: titre ?? this.titre,
-      classeId: classeId ?? this.classeId,
-      profId: profId ?? this.profId,
-      debut: debut ?? this.debut,
-      fin: clearFin ? null : (fin ?? this.fin),
-      dureeMinutes: dureeMinutes ?? this.dureeMinutes,
-      maxDureeMinutes: maxDureeMinutes ?? this.maxDureeMinutes,
-      statut: statut ?? this.statut,
-      salle: clearSalle ? null : (salle ?? this.salle),
-      ouverteJusquaArret: ouverteJusquaArret ?? this.ouverteJusquaArret,
-    );
-  }
-
   factory Seance.fromMap(String id, Map<String, dynamic> map) {
     return Seance(
       id: id,

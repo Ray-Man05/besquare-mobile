@@ -26,38 +26,6 @@ class Reclamation {
     this.reviewReason,
   });
 
-  Reclamation copyWith({
-    String? id,
-    String? etudiantId,
-    String? seanceId,
-    String? text,
-    String? raison,
-    bool clearRaison = false,
-    String? statut,
-    DateTime? dateReclamation,
-    String? reviewedBy,
-    bool clearReviewedBy = false,
-    DateTime? reviewedAt,
-    bool clearReviewedAt = false,
-    String? reviewReason,
-    bool clearReviewReason = false,
-  }) {
-    return Reclamation(
-      id: id ?? this.id,
-      etudiantId: etudiantId ?? this.etudiantId,
-      seanceId: seanceId ?? this.seanceId,
-      text: text ?? this.text,
-      raison: clearRaison ? null : (raison ?? this.raison),
-      statut: statut ?? this.statut,
-      dateReclamation: dateReclamation ?? this.dateReclamation,
-      reviewedBy: clearReviewedBy ? null : (reviewedBy ?? this.reviewedBy),
-      reviewedAt: clearReviewedAt ? null : (reviewedAt ?? this.reviewedAt),
-      reviewReason: clearReviewReason
-          ? null
-          : (reviewReason ?? this.reviewReason),
-    );
-  }
-
   factory Reclamation.fromMap(String id, Map<String, dynamic> map) {
     return Reclamation(
       id: id,

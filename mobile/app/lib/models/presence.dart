@@ -42,34 +42,6 @@ class Presence {
     }
   }
 
-  Presence copyWith({
-    String? id,
-    String? etudiantId,
-    String? seanceId,
-    String? statut,
-    String? methode,
-    DateTime? timestamp,
-    bool? checkedByHuman,
-    double? score,
-    bool clearScore = false,
-    String? modelVersion,
-    bool clearModelVersion = false,
-  }) {
-    return Presence(
-      id: id ?? this.id,
-      etudiantId: etudiantId ?? this.etudiantId,
-      seanceId: seanceId ?? this.seanceId,
-      statut: statut ?? this.statut,
-      methode: methode ?? this.methode,
-      timestamp: timestamp ?? this.timestamp,
-      checkedByHuman: checkedByHuman ?? this.checkedByHuman,
-      score: clearScore ? null : (score ?? this.score),
-      modelVersion: clearModelVersion
-          ? null
-          : (modelVersion ?? this.modelVersion),
-    );
-  }
-
   factory Presence.fromMap(String id, Map<String, dynamic> map) {
     return Presence(
       id: id,
