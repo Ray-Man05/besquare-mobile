@@ -1,0 +1,1 @@
+"""Smart Absence AI service."""
