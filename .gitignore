@@ -31,3 +31,9 @@ mobile/app/android/gradlew.bat
 
 # Dépendances des tests Firebase
 firebase/node_modules/
+
+# LaTeX
+reports/progress/*.aux
+reports/progress/*.log
+reports/progress/*.toc
+reports/progress/*.out
