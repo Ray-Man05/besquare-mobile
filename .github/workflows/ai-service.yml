@@ -1,0 +1,40 @@
+name: ai-service
+
+on:
+  push:
+    paths:
+      - "ai-service/**"
+      - ".github/workflows/ai-service.yml"
+  pull_request:
+    paths:
+      - "ai-service/**"
+      - ".github/workflows/ai-service.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: FastAPI tests (no native model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Install Python
+        run: uv python install 3.11
+
+      - name: Sync dependencies (skip dlib/face_recognition)
+        run: uv sync --group dev --no-group face
+
+      - name: Run fast suite
+        run: uv run --no-group face pytest -m "not slow" --cov=app --cov-report=term-missing:skip-covered
