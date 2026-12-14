@@ -130,3 +130,34 @@ Divide the project into independent modules and assign one responsible person to
 - Test all workflows.
 - Verify automated and manual attendance.
 
+## 8. Repository Layout
+
+| Folder | Contents |
+|---|---|
+| `mobile/app/` | Flutter/Dart application (UI, mock state, Firebase-backed data layer) |
+| `ai-service/` | Python/FastAPI face-recognition service and its OpenAPI contract |
+| `face_test/` | Early desktop webcam prototype for face recognition |
+| `backend/` | Legacy backend scaffolding, kept as reference |
+| `docs/` | Cahier des Charges, architecture specs, project reports |
+| `reports/` | Structured project documentation and deliverables |
+
+## 9. AI Service (Face Recognition)
+
+`ai-service/` exposes a small HTTP API used by the Flutter app for face
+enrollment and classroom recognition. It stores 128-D embeddings only, never
+writes attendance, and requires teacher validation in the app.
+
+```bash
+cd ai-service
+uv sync
+uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+- API contract: [`ai-service/contract/openapi.yaml`](ai-service/contract/openapi.yaml)
+- Interactive docs: <http://127.0.0.1:8000/docs>
+- Setup, configuration, Flutter URLs and the Streamlit demo:
+  [`ai-service/README.md`](ai-service/README.md)
+
+The service is not connected to the Flutter app yet; the app must send Firebase
+uids plus sampled JPEG frames, and persist confirmed attendance in Firestore.
+
