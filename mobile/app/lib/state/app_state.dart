@@ -3,6 +3,12 @@
 /// Après la connexion, AppState écoute les collections utiles au rôle connecté
 /// (un étudiant ne reçoit que ses propres présences, réclamations et alertes) et
 /// en garde une copie locale : les écrans lisent ces listes de façon synchrone.
+///
+/// Les profils (`users`) suivent les règles Firestore : l'administration reçoit
+/// tous les profils, un étudiant le sien seulement, un enseignant le sien et les
+/// étudiants dont `classeId` désigne l'une de ses classes. L'enseignant ouvre donc
+/// une écoute par classe affectée, rouverte ou fermée à chaque changement d'affectation.
+///
 /// Chaque action écrit dans Firestore ; celles qui touchent plusieurs documents
 /// passent par un WriteBatch (tout ou rien). Les écoutes renvoient aussitôt les
 /// écritures locales, l'écran se met donc à jour sans attendre le serveur.
@@ -33,6 +39,9 @@ double attendanceRate(Iterable<Presence> records) {
 
 /// Message lisible d'une erreur Firebase, pour un SnackBar ou un encadré.
 String errorMessage(Object error) {
+  if (error is ArgumentError && error.name == 'groupe') {
+    return 'Cette classe n\'existe plus. Rechargez la liste des classes.';
+  }
   final code = error is FirebaseException ? error.code : null;
   return switch (code) {
     'invalid-credential' ||
@@ -54,6 +63,12 @@ String errorMessage(Object error) {
 
 typedef _Json = Map<String, dynamic>;
 
+/// Écoute des étudiants d'une classe affectée à l'enseignant connecté.
+class _ClassFeed {
+  late final StreamSubscription<Object?> subscription;
+  List<User> students = const [];
+}
+
 class AppState extends ChangeNotifier {
   AppState({FirebaseAuth? auth, FirebaseFirestore? firestore})
     : _auth = auth ?? FirebaseAuth.instance,
@@ -64,11 +79,21 @@ class AppState extends ChangeNotifier {
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
   final List<StreamSubscription<Object?>> _subscriptions = [];
+  // Enseignant : une écoute des étudiants par classe affectée (clé : id de la classe).
+  final Map<String, _ClassFeed> _classFeeds = {};
 
   bool _sessionRestored = false;
   int _pendingSnapshots = 0;
+  // Vrai dès que les premières données sont arrivées : les écoutes ouvertes ensuite
+  // (changement d'affectation) ne repassent pas l'application en chargement.
+  bool _loaded = false;
+  // Pendant la réouverture des écoutes après un changement de rôle.
+  bool _reloading = false;
+  String? _startedRole;
 
   User? _currentUser;
+  // Étudiant et enseignant : leur propre profil, tel que l'écoute le livre.
+  List<User> _ownProfile = const [];
   List<User> _users = const [];
   List<Classe> _classes = const [];
   List<Seance> _seances = const [];
@@ -99,7 +124,7 @@ class AppState extends ChangeNotifier {
 
   /// Vrai quand la session est restaurée et que chaque collection écoutée a
   /// livré ses données une première fois.
-  bool get ready => _sessionRestored && _pendingSnapshots == 0;
+  bool get ready => _sessionRestored && !_reloading && _pendingSnapshots == 0;
 
   User? get currentUser => _currentUser;
 
@@ -144,16 +169,39 @@ class AppState extends ChangeNotifier {
     final profile = await _usersRef.doc(uid).get();
     final data = profile.data();
     if (data == null) return false;
-    _currentUser = User.fromMap(uid, data);
-    final staff = _currentUser!.role != 'etudiant';
+    final me = User.fromMap(uid, data);
+    _currentUser = me;
+    _startedRole = me.role;
+    final staff = me.role != 'etudiant';
 
-    _listen('users', _usersRef, User.fromMap, (list) {
-      _users = list;
-      _currentUser = userById(uid);
-      // Profil supprimé par l'administration : la session s'arrête.
-      if (_currentUser == null) scheduleMicrotask(signOut);
+    if (me.role == 'admin') {
+      // L'administration lit tous les profils.
+      _listen('users', _usersRef, User.fromMap, (list) {
+        _users = list;
+        _adoptOwnProfile(uid, userById(uid));
+      });
+    } else {
+      // Les règles n'autorisent un étudiant qu'à lire son propre document (jamais en
+      // liste) ; un enseignant y ajoute les étudiants de ses classes (_reconcileClassFeeds).
+      _listenTo(
+        'users',
+        _usersRef.doc(uid).snapshots().map((doc) {
+          final data = doc.data();
+          return List<User>.unmodifiable([
+            if (data != null) User.fromMap(doc.id, data),
+          ]);
+        }),
+        (list) {
+          _ownProfile = list;
+          _publishUsers();
+          _adoptOwnProfile(uid, list.firstOrNull);
+        },
+      );
+    }
+    _listen('classes', _classesRef, Classe.fromMap, (l) {
+      _classes = l;
+      if (_startedRole == 'prof') _reconcileClassFeeds(uid);
     });
-    _listen('classes', _classesRef, Classe.fromMap, (l) => _classes = l);
     _listen('sessions', _sessionsRef, Seance.fromMap, (l) => _seances = l);
     // Les règles limitent un étudiant à ses documents : ses requêtes filtrent sur son uid.
     _listen(
@@ -182,35 +230,144 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  // Profil de l'utilisateur connecté, tel que l'écoute le voit.
+  void _adoptOwnProfile(String uid, User? me) {
+    _currentUser = me;
+    if (me == null) {
+      // Profil supprimé par l'administration : la session s'arrête.
+      scheduleMicrotask(signOut);
+    } else if (me.role != _startedRole) {
+      // Le rôle décide des écoutes ouvertes (et des règles qui les autorisent) : on les rouvre.
+      scheduleMicrotask(() => _restart(uid));
+    }
+  }
+
+  Future<void> _restart(String uid) async {
+    // Session arrêtée, ou rôle déjà pris en compte par une réouverture précédente.
+    if (_currentUser == null ||
+        _currentUser!.id != uid ||
+        _currentUser!.role == _startedRole) {
+      return;
+    }
+    _reloading = true;
+    notifyListeners();
+    _stop();
+    try {
+      if (!await _start(uid)) await signOut();
+    } catch (e) {
+      debugPrint('Écoutes non rouvertes : $e');
+      await signOut();
+    } finally {
+      _reloading = false;
+      notifyListeners();
+    }
+  }
+
+  // Enseignant : une requête par classe affectée. Les filtres role + classeId sont ceux que
+  // les règles exigent pour autoriser la lecture ; un filtre `in` sur plusieurs classes
+  // ne le démontrerait pas. Rappelée à chaque changement de `classes` : une classe quittée
+  // est fermée et ses étudiants quittent le cache, une classe nouvelle est ouverte.
+  void _reconcileClassFeeds(String uid) {
+    final assigned = {
+      for (final c in _classes)
+        if (c.profIds.contains(uid)) c.id,
+    };
+    for (final id in _classFeeds.keys.toList()) {
+      if (!assigned.contains(id)) _classFeeds.remove(id)!.subscription.cancel();
+    }
+    for (final id in assigned) {
+      if (_classFeeds.containsKey(id)) continue;
+      final feed = _ClassFeed();
+      _classFeeds[id] = feed;
+      feed.subscription = _subscribe(
+        'users (classe $id)',
+        _snapshots(
+          _usersRef
+              .where('role', isEqualTo: 'etudiant')
+              .where('classeId', isEqualTo: id),
+          User.fromMap,
+        ),
+        (students) {
+          feed.students = students;
+          _publishUsers();
+        },
+        // Accès retiré en cours d'écoute (permission-denied) : l'écoute est terminée,
+        // ses étudiants quittent le cache. Elle sera rouverte si `classes` change à nouveau.
+        onFailed: () {
+          feed.subscription.cancel();
+          if (identical(_classFeeds[id], feed)) _classFeeds.remove(id);
+          _publishUsers();
+        },
+      );
+    }
+    _publishUsers();
+  }
+
+  // Étudiant et enseignant : profil propre + étudiants des classes écoutées (un étudiant
+  // n'est que dans une classe ; en plein transfert il peut apparaître dans deux, une seule fois ici).
+  void _publishUsers() {
+    final byId = <String, User>{
+      for (final feed in _classFeeds.values)
+        for (final u in feed.students) u.id: u,
+      for (final u in _ownProfile) u.id: u,
+    };
+    _users = List.unmodifiable(byId.values);
+  }
+
+  Stream<List<T>> _snapshots<T>(
+    Query<_Json> query,
+    T Function(String id, _Json data) fromMap,
+  ) {
+    return query.snapshots().map(
+      (snapshot) => List<T>.unmodifiable([
+        for (final doc in snapshot.docs) fromMap(doc.id, doc.data()),
+      ]),
+    );
+  }
+
   void _listen<T>(
     String name,
     Query<_Json> query,
     T Function(String id, _Json data) fromMap,
     void Function(List<T> items) onData,
-  ) {
-    var waiting = true;
+  ) => _listenTo(name, _snapshots(query, fromMap), onData);
+
+  void _listenTo<T>(
+    String name,
+    Stream<List<T>> source,
+    void Function(List<T> items) onData,
+  ) => _subscriptions.add(_subscribe(name, source, onData));
+
+  // Écoute une source ; tant que les premières données n'ont pas toutes été livrées,
+  // chaque écoute compte dans `ready`. Une erreur compte comme une livraison, pour ne
+  // jamais bloquer l'application en chargement.
+  StreamSubscription<List<T>> _subscribe<T>(
+    String name,
+    Stream<List<T>> source,
+    void Function(List<T> items) onData, {
+    void Function()? onFailed,
+  }) {
+    var waiting = !_loaded;
     void arrived() {
-      if (waiting) _pendingSnapshots--;
-      waiting = false;
+      if (waiting) {
+        _pendingSnapshots--;
+        waiting = false;
+        if (_pendingSnapshots == 0) _loaded = true;
+      }
       notifyListeners();
     }
 
-    _pendingSnapshots++;
-    _subscriptions.add(
-      query.snapshots().listen(
-        (snapshot) {
-          onData(
-            List.unmodifiable([
-              for (final doc in snapshot.docs) fromMap(doc.id, doc.data()),
-            ]),
-          );
-          arrived();
-        },
-        onError: (Object e) {
-          debugPrint('Écoute Firestore "$name" interrompue : $e');
-          arrived();
-        },
-      ),
+    if (waiting) _pendingSnapshots++;
+    return source.listen(
+      (items) {
+        onData(items);
+        arrived();
+      },
+      onError: (Object e) {
+        debugPrint('Écoute Firestore "$name" interrompue : $e');
+        onFailed?.call();
+        arrived();
+      },
     );
   }
 
@@ -219,8 +376,15 @@ class AppState extends ChangeNotifier {
       subscription.cancel();
     }
     _subscriptions.clear();
+    for (final feed in _classFeeds.values) {
+      feed.subscription.cancel();
+    }
+    _classFeeds.clear();
     _pendingSnapshots = 0;
+    _loaded = false;
+    _startedRole = null;
     _currentUser = null;
+    _ownProfile = const [];
     _users = const [];
     _classes = const [];
     _seances = const [];
@@ -270,10 +434,29 @@ class AppState extends ChangeNotifier {
   Seance? activeSessionForProf(String profId) =>
       _seances.where((s) => s.profId == profId && s.estOuverte).firstOrNull;
 
-  List<User> studentsInClass(String classId) {
-    final c = classById(classId);
-    if (c == null) return [];
-    return etudiants.where((u) => c.studentIds.contains(u.id)).toList();
+  /// Étudiants rattachés à la classe (classeId). Un enseignant n'a en cache que les
+  /// étudiants de ses classes : pour une autre classe, la liste est vide.
+  List<User> studentsInClass(String classId) =>
+      etudiants.where((u) => _classeIdOf(u) == classId).toList();
+
+  // classeId du profil ; à défaut (profil d'avant la migration), la classe que son groupe nomme.
+  String? _classeIdOf(User u) =>
+      u.classeId ?? _classes.where((c) => c.nom == u.groupe).firstOrNull?.id;
+
+  // La classe portant ce nom (ce que saisissent les écrans) ; null sans nom.
+  // Une classe introuvable est une erreur : mieux vaut échouer que d'écrire un profil
+  // sans classeId, que les règles refusent et dont l'enseignant ne verrait pas l'étudiant.
+  Classe? _classNamed(String? nom) {
+    if (nom == null) return null;
+    final classe = _classes.where((c) => c.nom == nom).firstOrNull;
+    if (classe == null) {
+      throw ArgumentError.value(
+        nom,
+        'groupe',
+        'Aucune classe ne porte ce nom.',
+      );
+    }
+    return classe;
   }
 
   List<Presence> presencesForSession(String seanceId) =>
@@ -320,6 +503,8 @@ class AppState extends ChangeNotifier {
     String? matricule,
     bool biometricConsent = false,
   }) async {
+    // Classe vérifiée avant de créer le compte de connexion : pas de compte sans profil.
+    final classe = role == 'etudiant' ? _classNamed(groupe) : null;
     final uid = await _createAccount(email.trim(), password);
     final user = User(
       id: uid,
@@ -327,7 +512,8 @@ class AppState extends ChangeNotifier {
       prenom: prenom.trim(),
       email: email.trim(),
       role: role,
-      groupe: role == 'etudiant' ? groupe : null,
+      groupe: classe?.nom,
+      classeId: classe?.id,
       matricule: _clean(matricule),
       biometricConsent: biometricConsent,
     );
@@ -355,23 +541,30 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Met à jour un profil (l'email de connexion ne change pas).
-  Future<void> updateUser(User updated) {
-    // Seuls les étudiants ont un groupe (même règle qu'à la création).
-    final user = updated.role == 'etudiant'
-        ? updated
-        : updated.copyWith(clearGroupe: true);
+  /// Met à jour un profil (l'email de connexion ne change pas). Le groupe saisi
+  /// désigne la classe : classeId et groupe sont réécrits ensemble, comme l'exigent les règles.
+  Future<void> updateUser(User updated) async {
+    // Seuls les étudiants ont une classe (même règle qu'à la création).
+    final classe = updated.role == 'etudiant'
+        ? _classNamed(updated.groupe)
+        : null;
+    final user = updated.copyWith(
+      groupe: classe?.nom,
+      clearGroupe: classe == null,
+      classeId: classe?.id,
+      clearClasseId: classe == null,
+    );
     final batch = _db.batch()..set(_usersRef.doc(user.id), user.toMap());
     _syncMembership(batch, user);
-    return batch.commit();
+    await batch.commit();
   }
 
-  // L'appartenance suit User.groupe (joint sur Classe.nom) : un étudiant est
-  // dans exactement la classe que son groupe nomme ; seuls les profs restent dans profIds.
+  // L'appartenance suit User.classeId : un étudiant est dans exactement la classe qu'il
+  // désigne ; seuls les profs restent dans profIds. Classe.studentIds en est le miroir.
   void _syncMembership(WriteBatch batch, User u) {
-    final groupe = u.role == 'etudiant' ? u.groupe : null;
+    final classeId = u.role == 'etudiant' ? u.classeId : null;
     for (final c in _classes) {
-      final belongs = c.nom == groupe;
+      final belongs = c.id == classeId;
       final update = <String, Object>{
         if (belongs != c.studentIds.contains(u.id))
           'studentIds': belongs
@@ -445,7 +638,7 @@ class AppState extends ChangeNotifier {
     await _classesRef.add(classe.toMap());
   }
 
-  /// Fixe l'effectif d'une classe ; le groupe des étudiants suit.
+  /// Fixe l'effectif d'une classe ; classeId et groupe des étudiants suivent.
   Future<void> updateClassRoster(
     String classId, {
     required List<String> studentIds,
@@ -453,25 +646,32 @@ class AppState extends ChangeNotifier {
   }) {
     final classe = classById(classId);
     if (classe == null) return Future.value();
-    // Les ajoutés rejoignent cette classe (et quittent l'ancienne), les retirés n'ont plus de groupe.
-    final groupeOf = {
+    // Les ajoutés rejoignent cette classe (et quittent l'ancienne), les retirés n'ont plus de classe.
+    final classeOf = {
       for (final u in etudiants)
-        u.id: studentIds.contains(u.id)
-            ? classe.nom
-            : (u.groupe == classe.nom ? null : u.groupe),
+        u.id: classById(
+          (studentIds.contains(u.id)
+                  ? classId
+                  : (_classeIdOf(u) == classId ? null : _classeIdOf(u))) ??
+              '',
+        ),
     };
     final batch = _db.batch();
     for (final u in etudiants) {
-      if (groupeOf[u.id] != u.groupe) {
-        batch.update(_usersRef.doc(u.id), {'groupe': groupeOf[u.id]});
+      final target = classeOf[u.id];
+      if (target?.id != u.classeId || target?.nom != u.groupe) {
+        batch.update(_usersRef.doc(u.id), {
+          'classeId': target?.id,
+          'groupe': target?.nom,
+        });
       }
     }
-    // Chaque classe garde exactement les étudiants dont le groupe porte son nom.
+    // Chaque classe garde exactement les étudiants dont classeId la désigne.
     for (final c in _classes) {
       batch.update(_classesRef.doc(c.id), {
         'studentIds': [
           for (final u in etudiants)
-            if (groupeOf[u.id] == c.nom) u.id,
+            if (classeOf[u.id]?.id == c.id) u.id,
         ],
         if (c.id == classId && profIds != null) 'profIds': profIds,
       });

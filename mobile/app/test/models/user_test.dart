@@ -10,6 +10,7 @@ void main() {
       email: 'jane@example.com',
       role: 'etudiant',
       groupe: 'G1',
+      classeId: 'cl1',
       matricule: 'M001',
     );
 
@@ -41,6 +42,7 @@ void main() {
       expect(updated.prenom, user.prenom);
       expect(updated.role, 'prof');
       expect(updated.groupe, 'G1');
+      expect(updated.classeId, 'cl1');
       expect(updated.matricule, 'M001');
       expect(updated.biometricConsent, isTrue);
     });
@@ -51,18 +53,42 @@ void main() {
       expect(updated.matricule, isNull);
     });
 
-    test('fromMap uses the document id and defaults missing biometric consent', () {
-      final value = User.fromMap('doc-1', {
+    test('copyWith changes or clears the class reference', () {
+      expect(user.copyWith(classeId: 'cl2').classeId, 'cl2');
+      expect(user.copyWith(clearClasseId: true).classeId, isNull);
+      expect(user.copyWith(clearClasseId: true).groupe, 'G1');
+    });
+
+    test(
+      'fromMap uses the document id and defaults missing biometric consent',
+      () {
+        final value = User.fromMap('doc-1', {
+          'nom': 'Doe',
+          'prenom': 'Jane',
+          'email': 'jane@example.com',
+          'role': 'etudiant',
+        });
+
+        expect(value.id, 'doc-1');
+        expect(value.biometricConsent, isFalse);
+        expect(value.groupe, isNull);
+        expect(value.classeId, isNull);
+        expect(value.matricule, isNull);
+      },
+    );
+
+    test('fromMap reads the class reference next to the group label', () {
+      final value = User.fromMap('doc-2', {
         'nom': 'Doe',
         'prenom': 'Jane',
         'email': 'jane@example.com',
         'role': 'etudiant',
+        'groupe': 'G1',
+        'classeId': 'cl1',
       });
 
-      expect(value.id, 'doc-1');
-      expect(value.biometricConsent, isFalse);
-      expect(value.groupe, isNull);
-      expect(value.matricule, isNull);
+      expect(value.groupe, 'G1');
+      expect(value.classeId, 'cl1');
     });
 
     test('toMap excludes id and includes nullable fields', () {
@@ -74,6 +100,7 @@ void main() {
         'email': 'jane@example.com',
         'role': 'etudiant',
         'groupe': 'G1',
+        'classeId': 'cl1',
         'matricule': 'M001',
         'biometricConsent': false,
       });
