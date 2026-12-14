@@ -28,3 +28,6 @@ mobile/app/android/gradlew.bat
 
 # Firebase service account keys (admin access, never committed)
 *firebase-adminsdk*.json
+
+# Dépendances des tests Firebase
+firebase/node_modules/
