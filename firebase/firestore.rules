@@ -45,6 +45,44 @@ service cloud.firestore {
       return getAfter(/databases/$(database)/documents/sessions/$(id)).data;
     }
 
+    // L'enseignant connecté est responsable de cette classe (classes/{id}.profIds).
+    function teachesClass(classId) {
+      return role() == 'prof'
+        && exists(/databases/$(database)/documents/classes/$(classId))
+        && request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)).data.profIds;
+    }
+
+    // Profil d'un étudiant rattaché (classeId) à une classe de l'enseignant connecté.
+    // Les filtres role et classeId de la requête suffisent à le démontrer : une
+    // lecture de liste passe par where('role', ==, 'etudiant') + where('classeId', ==, id).
+    function isAssignedStudent(profile) {
+      return profile.role == 'etudiant' && teachesClass(profile.classeId);
+    }
+
+    // Lien étudiant -> classe : classeId (référence) et groupe (nom affiché) vont ensemble.
+    // Les autres rôles n'ont ni l'un ni l'autre.
+    function validClassLink(profile) {
+      let classeId = profile.get('classeId', null);
+      let groupe = profile.get('groupe', null);
+      return (classeId == null && groupe == null)
+        || (profile.role == 'etudiant'
+          && classeId is string
+          && exists(/databases/$(database)/documents/classes/$(classeId))
+          && groupe == get(/databases/$(database)/documents/classes/$(classeId)).data.nom);
+    }
+
+    // Forme d'un profil écrit par l'administration.
+    function validProfile(profile) {
+      return profile.keys().hasOnly(['nom', 'prenom', 'email', 'role', 'groupe', 'classeId', 'matricule', 'biometricConsent'])
+        && profile.keys().hasAll(['nom', 'prenom', 'email', 'role', 'biometricConsent'])
+        && profile.nom is string
+        && profile.prenom is string
+        && profile.email is string
+        && profile.role in ['admin', 'prof', 'etudiant']
+        && profile.biometricConsent is bool
+        && validClassLink(profile);
+    }
+
     // Un étudiant prévient l'enseignant de la réclamation qu'il dépose dans le même lot.
     function alertsProfOfOwnComplaint() {
       let alert = request.resource.data;
@@ -54,12 +92,21 @@ service cloud.firestore {
         && alert.userId == session(complaint.seanceId).profId;
     }
 
+    // Lecture des profils :
+    //  - chacun lit le sien (isSelf : à la connexion, un compte sans profil apprend qu'il n'en a pas) ;
+    //  - l'administration lit tous les profils ;
+    //  - un enseignant lit les étudiants dont classeId désigne une de ses classes, et eux seuls ;
+    //  - un étudiant ne lit que son propre profil (lecture par identifiant, jamais en liste).
     match /users/{uid} {
-      // isSelf : à la connexion, un compte sans profil apprend qu'il n'en a pas.
-      allow read: if isSelf(uid) || isMember();
-      allow create, delete: if isAdmin();
-      // Chacun gère son consentement biométrique (Loi 09-08), le reste revient à l'administration.
-      allow update: if isAdmin() || (isSelf(uid) && onlyChanges(['biometricConsent']));
+      allow read: if isSelf(uid) || isAdmin() || isAssignedStudent(resource.data);
+      allow create: if isAdmin() && validProfile(request.resource.data);
+      allow delete: if isAdmin();
+      // L'administration écrit des profils complets et cohérents. Chacun gère son
+      // consentement biométrique (Loi 09-08) : rôle, classe, identité restent hors de sa portée.
+      allow update: if (isAdmin() && validProfile(request.resource.data))
+        || (isSelf(uid)
+          && onlyChanges(['biometricConsent'])
+          && request.resource.data.biometricConsent is bool);
     }
 
     match /classes/{classId} {
