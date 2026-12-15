@@ -63,3 +63,21 @@ flutter pub get
 open -a Simulator
 flutter run
 ```
+
+## Service IA
+
+The face scan (teacher) and the face enrollment (student profile) call the AI
+service in `../../ai-service` (see its README to start it). Without an address
+they show "Service IA non configuré" and call nothing. The voice roll call runs
+on the phone's speech recognition and doesn't need the service.
+
+```sh
+flutter run --dart-define=AI_BASE_URL=http://127.0.0.1:8000
+```
+
+- Every call carries the signed-in user's Firebase ID token.
+- If the service sets `AI_API_KEY`, add `--dart-define=AI_API_KEY=…`; it's sent
+  as `X-API-Key`.
+- `127.0.0.1` works from the iOS simulator. A phone needs the Mac's LAN address
+  (`http://192.168.x.y:8000`) and the service started with `--host 0.0.0.0`.
+  Android allows plain HTTP in debug builds only.

@@ -1,10 +1,14 @@
 library;
 
 /// Dashboard étudiant avec 3 onglets fonctionnels : Présences, Réclamations, Alertes & Profil.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../services/ai_client.dart';
 import '../state/app_state.dart';
 import '../models/app_notification.dart';
 import '../models/presence.dart';
@@ -591,20 +595,12 @@ class _StudentHomeState extends State<StudentHome> {
                   style: const TextStyle(fontSize: 14, height: 1.45),
                 ),
                 value: consent,
-                onChanged: (val) {
-                  HapticFeedback.lightImpact();
-                  save(context, state.toggleBiometricConsent(student.id, val));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        val
-                            ? 'Consentement biométrique accordé (Loi 09-08).'
-                            : 'Consentement biométrique révoqué.',
-                      ),
-                    ),
-                  );
-                },
+                onChanged: (val) => _setConsent(state, student.id, val),
               ),
+              if (consent) ...[
+                const Divider(height: 24),
+                _FaceEnrollment(studentId: student.id),
+              ],
             ],
           ),
         ),
@@ -636,6 +632,42 @@ class _StudentHomeState extends State<StudentHome> {
           for (final n in notifications) _notificationTile(state, n),
       ],
     );
+  }
+
+  // Le retrait efface aussi les empreintes du service IA ; si cet effacement échoue,
+  // le consentement reste retiré et l'étudiant relance l'effacement.
+  Future<void> _setConsent(AppState state, String studentId, bool value) async {
+    HapticFeedback.lightImpact();
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await state.toggleBiometricConsent(studentId, value);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            value
+                ? 'Consentement biométrique accordé (Loi 09-08).'
+                : 'Consentement biométrique révoqué.',
+          ),
+        ),
+      );
+    } on AiException catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Consentement révoqué, mais vos empreintes faciales n\'ont pas pu '
+            'être effacées. ${e.message}',
+          ),
+          action: SnackBarAction(
+            label: 'Réessayer',
+            onPressed: () {
+              if (mounted) _setConsent(state, studentId, false);
+            },
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    }
   }
 
   Reclamation? _reclamationOf(AppState state, AppNotification n) => state
@@ -719,5 +751,164 @@ class _StudentHomeState extends State<StudentHome> {
         ],
       ),
     );
+  }
+}
+
+/// Inscription du visage auprès du service IA, consentement actif : trois photos de
+/// face, puis le statut renvoyé par le service.
+class _FaceEnrollment extends StatefulWidget {
+  const _FaceEnrollment({required this.studentId});
+
+  final String studentId;
+
+  @override
+  State<_FaceEnrollment> createState() => _FaceEnrollmentState();
+}
+
+class _FaceEnrollmentState extends State<_FaceEnrollment> {
+  static const _photos = 3;
+  final _picker = ImagePicker();
+  late final _ai = context.read<AppState>().ai;
+  bool? _enrolled;
+  var _busy = false;
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_ai.isConfigured) _loadStatus();
+  }
+
+  Future<void> _loadStatus() async {
+    try {
+      final enrolled = await _ai.status(widget.studentId);
+      if (mounted) setState(() => _enrolled = enrolled);
+    } catch (e) {
+      if (mounted) setState(() => _message = errorMessage(e));
+    }
+  }
+
+  // [pick] remplit la liste et renvoie faux si l'étudiant abandonne. Les photos sont
+  // effacées du téléphone dans tous les cas.
+  Future<void> _enroll(Future<bool> Function(List<XFile> photos) pick) async {
+    final photos = <XFile>[];
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      if (!await pick(photos)) return;
+      final result = await _ai.enroll(
+        widget.studentId,
+        [for (final p in photos) p.path],
+        consentVersion: 'v1',
+      );
+      if (!mounted) return;
+      setState(() {
+        _enrolled = true;
+        _message = [
+          '${result.accepted} photo(s) retenue(s) sur ${photos.length}.',
+          ..._refusals(result.reasons),
+        ].join('\n');
+      });
+    } on AiException catch (e) {
+      if (mounted) {
+        setState(
+          () => _message = [e.message, ..._refusals(e.reasons)].join('\n'),
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _message = errorMessage(e));
+    } finally {
+      _discard(photos);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // maxWidth et imageQuality : photos allégées, toujours en JPEG (jamais en HEIC).
+  Future<bool> _takeSelfies(List<XFile> photos) async {
+    for (var i = 0; i < _photos; i++) {
+      final photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        maxWidth: 1280,
+        imageQuality: 90,
+      );
+      if (photo == null) return false;
+      photos.add(photo);
+    }
+    return true;
+  }
+
+  Future<bool> _choosePhotos(List<XFile> photos) async {
+    photos.addAll(
+      await _picker.pickMultiImage(
+        maxWidth: 1280,
+        imageQuality: 90,
+        limit: _photos,
+        requestFullMetadata: false,
+      ),
+    );
+    return photos.isNotEmpty;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final soft = TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w300,
+      height: 1.45,
+      color: cInkSoft(context),
+    );
+    if (!_ai.isConfigured) {
+      return Text('Service IA non configuré.', style: soft);
+    }
+    final enrolled = _enrolled;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (enrolled != null) ...[
+          Tag(
+            icon: enrolled ? AppIcons.sealCheck : AppIcons.userFocus,
+            color: enrolled ? cSuccess(context) : null,
+            label: enrolled ? 'Visage enregistré' : 'Aucun visage enregistré',
+          ),
+          const SizedBox(height: 8),
+        ],
+        Text(
+          'Prenez $_photos photos de face, bien éclairées. Elles sont effacées '
+          'du téléphone après l\'envoi.',
+          style: soft,
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _enroll(_takeSelfies),
+          icon: const Icon(AppIcons.userFocus, size: 18),
+          label: Text(_busy ? 'Envoi en cours…' : 'Enregistrer mon visage'),
+        ),
+        TextButton(
+          onPressed: _busy ? null : () => _enroll(_choosePhotos),
+          child: const Text('Choisir des photos'),
+        ),
+        if (_message != null) ...[
+          const SizedBox(height: 4),
+          InfoBanner(text: _message!),
+        ],
+      ],
+    );
+  }
+}
+
+// Motifs de refus par photo, dans l'ordre d'envoi (« Photo 2 : photo floue »).
+List<String> _refusals(List<List<String>> reasons) => [
+  for (final (i, codes) in reasons.indexed)
+    if (codes.isNotEmpty)
+      'Photo ${i + 1} : ${codes.map((c) => faceReasonLabels[c] ?? c).join(', ')}',
+];
+
+// Les photos du visage ne restent pas sur l'appareil une fois envoyées.
+void _discard(Iterable<XFile> files) {
+  for (final file in files) {
+    File(file.path).delete().ignore();
   }
 }

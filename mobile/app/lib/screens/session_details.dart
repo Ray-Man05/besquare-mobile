@@ -15,6 +15,8 @@ import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/ui.dart';
 import 'complaint_dialog.dart';
+import 'face_scan_sheet.dart';
+import 'voice_roll_call_sheet.dart';
 import '../widgets/app_icons.dart';
 
 const _statuts = ['present', 'absent', 'retard', 'excuse'];
@@ -91,8 +93,11 @@ class _SessionDetailsState extends State<SessionDetails> {
                       primary: true,
                       icon: AppIcons.scan,
                       label: 'Scan Facial (IA)',
-                      onPressed: () =>
-                          _showFaceScanSheet(state, seance, students),
+                      onPressed: () => showFaceScanSheet(
+                        context,
+                        seance: seance,
+                        students: students,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -100,8 +105,11 @@ class _SessionDetailsState extends State<SessionDetails> {
                     child: _ToolButton(
                       icon: AppIcons.microphone,
                       label: 'Appel Vocal (STT)',
-                      onPressed: () =>
-                          _showVoiceRollCallSheet(state, seance, students),
+                      onPressed: () => showVoiceRollCallSheet(
+                        context,
+                        seance: seance,
+                        students: students,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -632,274 +640,6 @@ class _SessionDetailsState extends State<SessionDetails> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Séance fermée. Les étudiants absents ont été notifiés.'),
-      ),
-    );
-  }
-
-  // Ligne cochable commune aux deux simulations : source + mini-anneau de confiance.
-  Widget _checkRow(
-    User student,
-    bool value,
-    String source,
-    double score,
-    ValueChanged<bool?> onChanged,
-  ) {
-    const mono = TextStyle(
-      fontFamily: kMonoFont,
-      fontSize: 12,
-      letterSpacing: -0.2,
-    );
-    return CheckboxListTile(
-      value: value,
-      onChanged: onChanged,
-      contentPadding: _h20,
-      secondary: InitialAvatar(name: student.nomComplet, size: 40),
-      title: Text(
-        student.nomComplet,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Row(
-        children: [
-          Flexible(
-            child: Text(
-              source,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: mono,
-            ),
-          ),
-          const SizedBox(width: 10),
-          RingMeter(
-            value: score,
-            size: 16,
-            stroke: 2.5,
-            semanticsLabel: 'Confiance',
-          ),
-          const SizedBox(width: 6),
-          Text('${(score * 100).round()}%', style: mono),
-        ],
-      ),
-    );
-  }
-
-  // Bouton de validation pleine largeur en bas des sheets (dernier ElevatedButton de l'arbre).
-  Widget _sheetButton(String label, VoidCallback? onPressed) {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        child: SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(onPressed: onPressed, child: Text(label)),
-        ),
-      ),
-    );
-  }
-
-  // Simulation Bottom Sheet — Scan Facial IA
-  void _showFaceScanSheet(AppState state, Seance seance, List<User> students) {
-    // Étudiants ayant consenti à la biométrie (Loi 09-08)
-    final optedInStudents = students.where((s) => s.biometricConsent).toList();
-
-    // Map des scores simulés par étudiant
-    final Map<String, double> simulatedScores = {
-      for (int i = 0; i < optedInStudents.length; i++)
-        optedInStudents[i].id: 0.90 + (i % 9) * 0.01,
-    };
-
-    final Map<String, bool> selected = {
-      for (final s in optedInStudents) s.id: true,
-    };
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final count = selected.values.where((v) => v).length;
-          return DraggableScrollableSheet(
-            initialChildSize: 0.75,
-            minChildSize: 0.5,
-            maxChildSize: 0.92,
-            expand: false,
-            builder: (ctx, scrollCtrl) => Column(
-              children: [
-                SheetHeader(
-                  title: 'Scan Facial (IA) — Simulation',
-                  subtitle:
-                      '${optedInStudents.length} étudiant(s) avec consentement biométrique',
-                  onClose: () => Navigator.pop(ctx),
-                ),
-                const Padding(
-                  padding: _h20,
-                  child: InfoBanner(
-                    text:
-                        'Validation enseignante obligatoire (checked_by_human = true). '
-                        'Conforme CNDP n° 478-2013.',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: optedInStudents.isEmpty
-                      ? ListView(
-                          controller: scrollCtrl,
-                          children: const [
-                            EmptyStateWidget(
-                              title: 'Aucun consentement',
-                              description: 'Aucun étudiant n\'a consenti à la biométrie dans cette classe.',
-                            ),
-                          ],
-                        )
-                      : ListView.builder(
-                          controller: scrollCtrl,
-                          itemCount: optedInStudents.length,
-                          itemBuilder: (context, i) {
-                            final s = optedInStudents[i];
-                            final score = simulatedScores[s.id] ?? 0.95;
-                            return _checkRow(
-                              s,
-                              selected[s.id] ?? false,
-                              'Empreinte 128-D',
-                              score,
-                              (v) => setSheetState(
-                                () => selected[s.id] = v ?? false,
-                              ),
-                            );
-                          },
-                        ),
-                ),
-                _sheetButton(
-                  'Valider $count visage(s)',
-                  count == 0
-                      ? null
-                      : () {
-                          final Map<String, double> validated = {};
-                          selected.forEach((id, isSel) {
-                            if (isSel) {
-                              validated[id] = simulatedScores[id] ?? 0.95;
-                            }
-                          });
-                          HapticFeedback.lightImpact();
-                          save(
-                            context,
-                            state.applyBatchPresences(
-                              seanceId: seance.id,
-                              validatedStudentScores: validated,
-                              methode: 'face',
-                              modelVersion: 'face_recognition-v1',
-                            ),
-                          );
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${validated.length} étudiant(s) marqués présents via Scan Facial (IA).',
-                              ),
-                            ),
-                          );
-                        },
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  // Simulation Bottom Sheet — Appel Vocal STT
-  void _showVoiceRollCallSheet(
-    AppState state,
-    Seance seance,
-    List<User> students,
-  ) {
-    final Map<String, double> simulatedScores = {
-      for (int i = 0; i < students.length; i++)
-        students[i].id: 0.88 + (i % 8) * 0.01,
-    };
-
-    final Map<String, bool> selected = {for (final s in students) s.id: true};
-
-    final transcript = students
-        .take(3)
-        .map((s) => '« ${s.nomComplet} présent »')
-        .join(', ');
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final count = selected.values.where((v) => v).length;
-          return DraggableScrollableSheet(
-            initialChildSize: 0.75,
-            minChildSize: 0.5,
-            maxChildSize: 0.92,
-            expand: false,
-            builder: (ctx, scrollCtrl) => Column(
-              children: [
-                SheetHeader(
-                  title: 'Appel Vocal (STT) — Simulation',
-                  subtitle: 'Reconnaissance vocale speech_to_text (Français)',
-                  onClose: () => Navigator.pop(ctx),
-                ),
-                Padding(
-                  padding: _h20,
-                  child: InfoBanner(text: 'Transcription : $transcript'),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView.builder(
-                    controller: scrollCtrl,
-                    itemCount: students.length,
-                    itemBuilder: (context, i) {
-                      final s = students[i];
-                      final score = simulatedScores[s.id] ?? 0.90;
-                      return _checkRow(
-                        s,
-                        selected[s.id] ?? false,
-                        'Réponse vocale',
-                        score,
-                        (v) => setSheetState(() => selected[s.id] = v ?? false),
-                      );
-                    },
-                  ),
-                ),
-                _sheetButton(
-                  'Valider $count réponse(s) vocale(s)',
-                  count == 0
-                      ? null
-                      : () {
-                          final Map<String, double> validated = {};
-                          selected.forEach((id, isSel) {
-                            if (isSel) {
-                              validated[id] = simulatedScores[id] ?? 0.90;
-                            }
-                          });
-                          HapticFeedback.lightImpact();
-                          save(
-                            context,
-                            state.applyBatchPresences(
-                              seanceId: seance.id,
-                              validatedStudentScores: validated,
-                              methode: 'voice',
-                            ),
-                          );
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${validated.length} réponse(s) vocale(s) validée(s).',
-                              ),
-                            ),
-                          );
-                        },
-                ),
-              ],
-            ),
-          );
-        },
       ),
     );
   }

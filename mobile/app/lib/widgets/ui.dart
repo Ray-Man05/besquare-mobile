@@ -487,6 +487,66 @@ class SheetHeader extends StatelessWidget {
   }
 }
 
+/// Proposition de présence à cocher (scan facial, appel vocal) : [source] et, si elle
+/// est connue, la confiance [score] en mini-anneau.
+Widget checkRow(
+  String name,
+  bool value,
+  String source,
+  double? score,
+  ValueChanged<bool?> onChanged,
+) {
+  const mono = TextStyle(
+    fontFamily: kMonoFont,
+    fontSize: 12,
+    letterSpacing: -0.2,
+  );
+  return CheckboxListTile(
+    value: value,
+    onChanged: onChanged,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+    secondary: InitialAvatar(name: name, size: 40),
+    title: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis),
+    subtitle: Row(
+      children: [
+        Flexible(
+          child: Text(
+            source,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: mono,
+          ),
+        ),
+        if (score != null) ...[
+          const SizedBox(width: 10),
+          RingMeter(
+            value: score,
+            size: 16,
+            stroke: 2.5,
+            semanticsLabel: 'Confiance',
+          ),
+          const SizedBox(width: 6),
+          Text('${(score * 100).round()}%', style: mono),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Bouton de validation pleine largeur en bas des sheets (dernier ElevatedButton de l'arbre).
+Widget sheetButton(String label, VoidCallback? onPressed) {
+  return SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(onPressed: onPressed, child: Text(label)),
+      ),
+    ),
+  );
+}
+
 /// Encadré d'information : fond teinté (ou pastel via [background]), texte seul.
 class InfoBanner extends StatelessWidget {
   final String text;

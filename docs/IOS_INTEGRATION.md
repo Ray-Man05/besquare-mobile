@@ -80,11 +80,13 @@ pour les essais d'écriture.
 
 Consigner dans `reports/progress/assets/` : T12 (construction), S16 (écrans) et la sortie de `flutter doctor -v`.
 
-## 6. Préparer l'agent de vision par ordinateur côté iOS
+## 6. Client IA côté iOS
 
-Quand le client IA sera ajouté (voir le handover §9.2) : ajouter `camera` (et `speech_to_text` pour la voix) ;
-déclarer `NSCameraUsageDescription` et `NSMicrophoneUsageDescription` avec un texte en français expliquant l'usage et le
-consentement ; utiliser HTTPS vers le service ; ne jamais conserver d'image brute ; n'écrire la présence qu'après validation humaine.
+Le client IA est en place (branche `ai-models`) : `image_picker` pour les photos de la salle et du visage, `speech_to_text`
+pour l'appel vocal. `Info.plist` déclare l'appareil photo, la photothèque, le micro, la reconnaissance vocale et le réseau
+local, avec des textes en français. Les photos sont effacées du téléphone après l'envoi, et la présence n'est écrite qu'après
+validation de l'enseignant. Seul écart : pour la démo, le service tourne en HTTP sur le réseau local
+(`NSAllowsLocalNetworking`). Il faudra passer en HTTPS dès qu'il sera hébergé ailleurs.
 
 ## 7. Hors périmètre
 

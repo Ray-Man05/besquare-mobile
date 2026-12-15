@@ -26,6 +26,21 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>BeSquare utilise l'appareil photo pour photographier la salle lors du scan facial et pour enregistrer votre visage.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>BeSquare contacte le service IA de reconnaissance faciale sur le réseau local.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>BeSquare utilise le micro pendant l'appel vocal pour entendre les réponses des étudiants.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>BeSquare accède à vos photos pour choisir des images de la salle ou de votre visage.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>BeSquare transcrit les réponses à l'appel vocal (« présent », « absent ») ; l'audio n'est pas conservé.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

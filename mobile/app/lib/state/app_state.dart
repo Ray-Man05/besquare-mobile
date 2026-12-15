@@ -20,6 +20,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide User;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_notification.dart';
 import '../models/classe.dart';
@@ -27,6 +28,7 @@ import '../models/presence.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
 import '../models/user.dart';
+import '../services/ai_client.dart';
 
 /// Participation : présents et excusés sur le nombre de pointages (0 si aucun).
 double attendanceRate(Iterable<Presence> records) {
@@ -37,13 +39,22 @@ double attendanceRate(Iterable<Presence> records) {
   return attended.length / records.length;
 }
 
-/// Message lisible d'une erreur Firebase, pour un SnackBar ou un encadré.
+/// Message lisible d'une erreur (Firebase, service IA, appareil photo), pour un
+/// SnackBar ou un encadré.
 String errorMessage(Object error) {
+  if (error is AiException) return error.message;
   if (error is ArgumentError && error.name == 'groupe') {
     return 'Cette classe n\'existe plus. Rechargez la liste des classes.';
   }
-  final code = error is FirebaseException ? error.code : null;
+  final code = error is FirebaseException
+      ? error.code
+      : error is PlatformException
+      ? error.code
+      : null;
   return switch (code) {
+    'camera_access_denied' || 'photo_access_denied' =>
+      'Accès à l\'appareil photo ou aux photos refusé : autorisez-le dans '
+          'les Réglages.',
     'invalid-credential' ||
     'wrong-password' ||
     'user-not-found' => 'Email ou mot de passe incorrect.',
@@ -70,14 +81,21 @@ class _ClassFeed {
 }
 
 class AppState extends ChangeNotifier {
-  AppState({FirebaseAuth? auth, FirebaseFirestore? firestore})
+  AppState({FirebaseAuth? auth, FirebaseFirestore? firestore, AiClient? ai})
     : _auth = auth ?? FirebaseAuth.instance,
       _db = firestore ?? FirebaseFirestore.instance {
+    // Le jeton n'est demandé qu'au moment de chaque appel au service.
+    _ai =
+        ai ??
+        AiClient.fromEnvironment(
+          tokenProvider: () async => _auth.currentUser?.getIdToken(),
+        );
     _restoreSession();
   }
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
+  late final AiClient _ai;
   final List<StreamSubscription<Object?>> _subscriptions = [];
   // Enseignant : une écoute des étudiants par classe affectée (clé : id de la classe).
   final Map<String, _ClassFeed> _classFeeds = {};
@@ -112,6 +130,9 @@ class AppState extends ChangeNotifier {
   // Mode sombre (préférence en mémoire).
   bool _isDarkMode = false;
   bool get isDarkMode => _isDarkMode;
+
+  /// Service IA (scan facial, inscription du visage) ; inactif sans `AI_BASE_URL`.
+  AiClient get ai => _ai;
 
   void toggleDarkMode() {
     _isDarkMode = !_isDarkMode;
@@ -772,10 +793,12 @@ class AppState extends ChangeNotifier {
     return batch.commit();
   }
 
-  /// Valide d'un coup les propositions (scan facial, appel vocal) cochées par l'enseignant.
+  /// Valide d'un coup les propositions (scan facial, appel vocal) cochées par
+  /// l'enseignant : les présents avec leur score, et les [absentStudentIds].
   Future<void> applyBatchPresences({
     required String seanceId,
     required Map<String, double> validatedStudentScores,
+    Iterable<String> absentStudentIds = const [],
     required String methode,
     String? modelVersion,
   }) {
@@ -793,6 +816,17 @@ class AppState extends ChangeNotifier {
         modelVersion: modelVersion,
       );
     });
+    for (final etudiantId in absentStudentIds) {
+      _addPresence(
+        batch,
+        seanceId,
+        etudiantId,
+        'absent',
+        now,
+        methode: methode,
+        modelVersion: modelVersion,
+      );
+    }
     return batch.commit();
   }
 
@@ -975,8 +1009,13 @@ class AppState extends ChangeNotifier {
     await batch.commit();
   }
 
-  Future<void> toggleBiometricConsent(String userId, bool value) =>
-      _usersRef.doc(userId).update({'biometricConsent': value});
+  /// Le retrait du consentement efface aussi les empreintes du service IA, après
+  /// Firestore. Un échec de cet effacement remonte : le consentement est déjà retiré,
+  /// l'étudiant doit réessayer.
+  Future<void> toggleBiometricConsent(String userId, bool value) async {
+    await _usersRef.doc(userId).update({'biometricConsent': value});
+    if (!value && _ai.isConfigured) await _ai.deleteTemplates(userId);
+  }
 }
 
 String? _clean(String? value) {
