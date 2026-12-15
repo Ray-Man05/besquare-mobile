@@ -25,3 +25,15 @@ mobile/app/android/gradlew.bat
 
 # Logs
 *.log
+
+# Firebase service account keys (admin access, never committed)
+*firebase-adminsdk*.json
+
+# Dépendances des tests Firebase
+firebase/node_modules/
+
+# LaTeX
+reports/progress/*.aux
+reports/progress/*.log
+reports/progress/*.toc
+reports/progress/*.out

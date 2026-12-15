@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/demo_data.dart';
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
 import '../models/user.dart';
@@ -32,11 +31,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
-    final routeUser = ModalRoute.of(context)?.settings.arguments as User?;
-    final prof =
-        (state.currentUser?.role == 'prof' ? state.currentUser : routeUser) ??
-        DemoData.profBourkoukou;
+    final state = context.watch<AppState>();
+    final prof = state.currentUser!;
 
     // Uniquement les réclamations portant sur les séances de cet enseignant.
     final reclamations = state.reclamations
@@ -76,14 +72,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           HeaderIconButton(
             icon: AppIcons.signOut,
             tooltip: 'Déconnexion',
-            onPressed: () {
-              state.logout();
-              Navigator.pushNamedAndRemoveUntil(
-                context,
-                '/login',
-                (_) => false,
-              );
-            },
+            onPressed: state.signOut,
           ),
           const SizedBox(width: 16),
         ],
@@ -127,7 +116,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   // Onglet 1 : Accueil / Séance active & métriques (Fig 5.2)
-  Widget _homeTab(MockAppState state, User prof) {
+  Widget _homeTab(AppState state, User prof) {
     final activeSeance = state.activeSessionForProf(prof.id);
 
     return ListView(
@@ -151,7 +140,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  Widget _profHeader(MockAppState state, User prof) {
+  Widget _profHeader(AppState state, User prof) {
     return Row(
       children: [
         InitialAvatar(
@@ -206,7 +195,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  List<Widget> _activeSession(MockAppState state, Seance seance) {
+  List<Widget> _activeSession(AppState state, Seance seance) {
     final classe = state.classById(seance.classeId);
     final students = state.studentsInClass(seance.classeId);
     final statusById = {
@@ -465,7 +454,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   // Onglet 2 : Mes Séances
-  Widget _sessionsTab(MockAppState state, User prof) {
+  Widget _sessionsTab(AppState state, User prof) {
     final allSessions = state.sessionsForProf(prof.id);
     final sessions = allSessions.where((s) {
       if (_sessionFilter == 'open') return s.estOuverte;
@@ -513,7 +502,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  Widget _sessionCard(MockAppState state, Seance s) {
+  Widget _sessionCard(AppState state, Seance s) {
     final presences = state.presencesForSession(s.id);
     final total = presences.length;
     final presentes = presences.where((p) => p.statut == 'present').length;
@@ -596,7 +585,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   // Onglet 3 : Liste des étudiants
-  Widget _studentsTab(MockAppState state) {
+  Widget _studentsTab(AppState state) {
     final selectedClass = _selectedClassId == 'all'
         ? null
         : state.classById(_selectedClassId);
@@ -684,7 +673,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  Widget _studentRow(MockAppState state, User e) {
+  Widget _studentRow(AppState state, User e) {
     final abs = state.absencesCountForStudent(e.id);
 
     return AppCard(
@@ -744,7 +733,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
   // Onglet 4 : Réclamations (séances de cet enseignant uniquement)
   Widget _reclamationsTab(
-    MockAppState state,
+    AppState state,
     User prof,
     List<Reclamation> reclamations,
     int pendingCount,
@@ -793,7 +782,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  Widget _reclamationCard(MockAppState state, User prof, Reclamation r) {
+  Widget _reclamationCard(AppState state, User prof, Reclamation r) {
     final student = state.userById(r.etudiantId);
     final seance = state.seanceById(r.seanceId);
     final style = reclamationStyle(context, r.statut);
@@ -919,7 +908,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   child: ElevatedButton(
                     onPressed: () {
                       HapticFeedback.lightImpact();
-                      state.acceptReclamation(r.id, prof.id);
+                      save(context, state.acceptReclamation(r.id, prof.id));
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
@@ -939,7 +928,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  void _showRejectDialog(MockAppState state, User prof, Reclamation r) {
+  void _showRejectDialog(AppState state, User prof, Reclamation r) {
     final reasonCtrl = TextEditingController();
     showDialog<void>(
       context: context,
@@ -966,10 +955,13 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             ),
             onPressed: () {
               HapticFeedback.lightImpact();
-              state.rejectReclamation(
-                r.id,
-                prof.id,
-                reviewReason: reasonCtrl.text,
+              save(
+                context,
+                state.rejectReclamation(
+                  r.id,
+                  prof.id,
+                  reviewReason: reasonCtrl.text,
+                ),
               );
               Navigator.pop(ctx);
             },
@@ -980,7 +972,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     );
   }
 
-  void _showCreateSessionDialog(MockAppState state, User prof) {
+  void _showCreateSessionDialog(AppState state, User prof) {
     if (state.classes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -1101,22 +1093,26 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               child: const Text('Annuler'),
             ),
             ElevatedButton(
-              onPressed: () {
+              onPressed: () async {
                 if (titreCtrl.text.trim().isEmpty) {
                   setDialogState(() => titreMissing = true);
                   return;
                 }
                 HapticFeedback.lightImpact();
-                final created = state.createSession(
-                  titre: titreCtrl.text,
-                  classeId: selectedClassId,
-                  profId: prof.id,
-                  dureeMinutes: openUntilStopped ? maxDuree : duree,
-                  maxDureeMinutes: maxDuree,
-                  salle: salleCtrl.text,
-                  ouverteJusquaArret: openUntilStopped,
-                );
                 Navigator.pop(ctx);
+                final created = await save(
+                  context,
+                  state.createSession(
+                    titre: titreCtrl.text,
+                    classeId: selectedClassId,
+                    profId: prof.id,
+                    dureeMinutes: openUntilStopped ? maxDuree : duree,
+                    maxDureeMinutes: maxDuree,
+                    salle: salleCtrl.text,
+                    ouverteJusquaArret: openUntilStopped,
+                  ),
+                );
+                if (created == null || !mounted) return;
                 Navigator.pushNamed(
                   context,
                   '/session-details',

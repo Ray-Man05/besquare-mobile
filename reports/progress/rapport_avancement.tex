@@ -1,0 +1,93 @@
+% Rapport d'état d'avancement — Mobile MiniP / BeSquare
+% Compilation : pdflatex rapport_avancement.tex (deux passes)
+% Les images absentes sont remplacées par un cadre « capture à fournir » : le document compile toujours.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx,booktabs,longtable,xcolor,fancyhdr,listings,hyperref,float}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue}
+\graphicspath{{assets/screenshots/}{assets/test-results/}}
+\definecolor{navy}{HTML}{002952}
+\definecolor{gold}{HTML}{B89D5C}
+\pagestyle{fancy}\fancyhf{}
+\lhead{Mobile MiniP --- état d'avancement}\rhead{\thepage}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,columns=fullflexible}
+
+% \evidence{fichier}{légende}{identifiant de capture}
+\newcommand{\evidence}[3]{%
+  \begin{figure}[H]\centering
+  \IfFileExists{#1}{\includegraphics[width=.8\linewidth]{#1}}%
+  {\fbox{\parbox{.75\linewidth}{\centering\vspace{1.5cm}\textbf{Capture à fournir} : #3\vspace{1.5cm}}}}
+  \caption{#2}\end{figure}}
+% \status{vérifié|en cours|à faire}
+\newcommand{\ok}{\textcolor{green!50!black}{\textbf{vérifié}}}
+\newcommand{\wip}{\textcolor{orange}{\textbf{en cours}}}
+\newcommand{\todo}{\textcolor{red}{\textbf{à faire}}}
+
+\begin{document}
+\begin{titlepage}\centering
+{\color{navy}\Huge\bfseries Mobile MiniP / BeSquare\par}\vspace{0.5cm}
+{\Large Rapport d'état d'avancement --- intégration Firebase\par}\vspace{1cm}
+Faculté des Sciences et Techniques de Marrakech\par Année universitaire 2026--2027\par\vspace{1cm}
+Date de l'état : \textbf{JJ/MM/2026}\par
+Équipe : ELOUZI Salmane, HACH Mohamed Aniss, IDRISSI LABKHATI Walid, JAOUHARI Rayane, LUWI Mafuleti
+\end{titlepage}
+\tableofcontents\newpage
+
+\section{Résumé}
+% 5 à 8 lignes : où en est le projet par rapport aux jalons (14/12, 21/12, 28/12).
+
+\section{Architecture retenue}
+Flutter + Provider + \texttt{AppState} + \texttt{ChangeNotifier} ; Firebase Authentication et Cloud Firestore ;
+service IA FastAPI (reconnaissance faciale, voix) : \todo.
+\evidence{architecture.png}{Architecture du système}{S20 -- schéma d'architecture}
+
+\section{Avancement par composant}
+\begin{longtable}{p{4.2cm}p{2.3cm}p{7cm}}
+\toprule Composant & Statut & Preuve (figure / test)\\ \midrule\endhead
+Authentification Firebase & \wip & Fig.~\ref{fig:login}, T04\\
+Modèles Firestore & \ok & T04\\
+Règles de sécurité (profils) & \ok & T03\\
+Migration \texttt{groupe}$\to$\texttt{classeId} & \wip & T02, T10\\
+Écrans Flutter & \wip & Fig.~\ref{fig:teacher}\\
+Service IA FastAPI & \todo & ---\\
+iOS & \todo & T12\\
+\bottomrule\end{longtable}
+
+\section{Démonstration de l'application}
+\evidence{S01-login-admin.png}{Connexion administrateur}{S01}\label{fig:login}
+\evidence{S02-teacher-dashboard.png}{Tableau de bord enseignant}{S02}\label{fig:teacher}
+
+\section{Tests et validation}
+\subsection{Tests automatisés}
+\begin{table}[H]\centering\begin{tabular}{llrl}\toprule
+Suite & Outil & Résultat & Preuve\\ \midrule
+Migration & \texttt{node --test} & 9/9 & T02\\
+Règles Firestore & émulateur officiel & 54/54 & T03\\
+Flutter & \texttt{flutter test} & 65/65 & T04\\
+Analyse & \texttt{flutter analyze} & 0 erreur & T05\\
+\bottomrule\end{tabular}\caption{Résultats exécutés (à mettre à jour à chaque exécution)}\end{table}
+\evidence{T03-rules-54.png}{Tests des règles sur l'émulateur Firestore}{T03}
+
+\section{Sécurité}
+% Politique d'accès aux profils, limites connues (présences et réclamations lisibles par tout enseignant).
+
+\section{Problèmes ouverts et risques}
+% Reprendre la table de reports/04-firebase-integration/FIREBASE_REPORT.md.
+
+\section{Prochaines étapes}
+\begin{enumerate}
+\item Projet Firebase de développement et scénarios manuels.
+\item Intégration iOS.
+\item Service IA et validation humaine.
+\end{enumerate}
+
+\appendix
+\section{Commandes exécutées}
+\begin{lstlisting}
+cd firebase && npm test
+cd mobile/app && flutter test && flutter analyze
+\end{lstlisting}
+\end{document}
