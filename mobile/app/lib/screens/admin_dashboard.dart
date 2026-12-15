@@ -269,7 +269,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  /// Grille 2 colonnes à hauteur de case fixe (évite tout débordement).
+  /// Grille 2 colonnes à hauteur de case égale. La hauteur suit l'échelle du texte
+  /// système pour que les cartes ne débordent pas en corps agrandi (plafonné à 1,3).
   Widget _grid(double extent, List<Widget> children) {
     return GridView(
       shrinkWrap: true,
@@ -279,7 +280,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         crossAxisCount: 2,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        mainAxisExtent: extent,
+        mainAxisExtent: MediaQuery.textScalerOf(context).scale(extent),
       ),
       children: children,
     );
