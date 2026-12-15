@@ -1,0 +1,49 @@
+name: mobile
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/app/**"
+      - ".github/workflows/mobile.yml"
+  pull_request:
+    paths:
+      - "mobile/app/**"
+      - ".github/workflows/mobile.yml"
+
+permissions:
+  contents: read
+
+# A new push cancels the run it replaces: the private repo has a monthly minutes quota.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Flutter analyze and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile/app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.2
+          channel: stable
+          cache: true
+
+      - name: Get packages (fails if pubspec.lock is out of date)
+        run: flutter pub get --enforce-lockfile
+
+      # shortcut: infos don't fail the run (Flutter 3.50 deprecates material.dart), drop --no-fatal-infos after the UI revamp.
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
