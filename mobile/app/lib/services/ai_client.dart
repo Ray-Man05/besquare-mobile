@@ -95,14 +95,12 @@ class ScanResult {
 class AiClient {
   AiClient({
     required String baseUrl,
-    required Future<String?> Function() tokenProvider,
-    String apiKey = '',
+    required this._tokenProvider,
+    this._apiKey = '',
     http.Client? client,
   }) : _baseUrl = baseUrl.endsWith('/')
            ? baseUrl.substring(0, baseUrl.length - 1)
            : baseUrl,
-       _tokenProvider = tokenProvider,
-       _apiKey = apiKey,
        _client = client ?? http.Client();
 
   /// Adresse et clé fixées à la compilation (`--dart-define`).
