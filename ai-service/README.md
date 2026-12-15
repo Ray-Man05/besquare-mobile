@@ -9,11 +9,17 @@ for a classroom session. It is intentionally narrow:
 - only searches the roster the caller sends with each scan;
 - returns proposals with distance, margin and hit count, not a verdict.
 
+Detection is [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet)
+(MIT) and embeddings are [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface)
+(Apache-2.0), both run by OpenCV. Embeddings are L2-normalized, so `distance` is
+the L2 distance between unit vectors and `bestScore` is their cosine similarity.
+
 The wire contract is [`contract/openapi.yaml`](contract/openapi.yaml). Read
 [`contract/README.md`](contract/README.md) for the frozen decisions.
 
-This service is consumed by the Flutter app; it has no Firebase/Firestore
-dependency of its own.
+This service is consumed by the Flutter app. When `AI_FIREBASE_PROJECT_ID` is
+set it verifies the caller's Firebase ID token and reads that user's own
+Firestore document (with the caller's token, so security rules apply).
 
 **Scope:** this branch implements facial recognition only. Voice roll call
 (`/voice/transcribe` in the module inventory) is not part of it.
@@ -21,8 +27,8 @@ dependency of its own.
 ## Status
 
 - All five endpoints implemented against the contract, plus `/docs`.
-- Fast suite (fake engine) and a real dlib smoke test; contract tests compare the
-  generated schema with `contract/openapi.yaml`.
+- Fast suite (fake engine) and a real-engine smoke test; contract tests compare
+  the generated schema with `contract/openapi.yaml`.
 - Streamlit demo for manual enrollment/recognition.
 - **Not wired into the Flutter app yet.** This PR only publishes the service and
   its contract so the mobile side can build against it.
@@ -32,26 +38,22 @@ dependency of its own.
 - Python 3.11 or 3.12
 - [uv](https://docs.astral.sh/uv/)
 
-`dlib` and `face_recognition` are heavy native dependencies. The first install
-may take several minutes. The core API (routes, schemas, `/docs`, contract and
-fast tests) installs without them.
-
 ## Setup
 
 ```bash
 cd ai-service
-
-# Full setup: API + tests + native face model (default groups: dev, face)
 uv sync
-
-# API and fast tests only, no dlib/face_recognition
-uv sync --no-group face
+uv run python scripts/fetch_models.py   # ~39 MB into models/ (git-ignored)
 ```
+
+`fetch_models.py` downloads the YuNet and SFace ONNX files, checks their SHA-256
+and skips files that are already correct. The service refuses to start without
+them.
 
 ## Run
 
 ```bash
-uv run uvicorn app.main:app --host 127.0.0.1 --port 8000
+uv run uvicorn app.main:create_app --factory --host 127.0.0.1 --port 8000
 ```
 
 - OpenAPI UI: <http://127.0.0.1:8000/docs>
@@ -62,7 +64,7 @@ To let a phone on the same network reach it, bind all interfaces and open the
 port in the firewall:
 
 ```bash
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+uv run uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
 ```
 
 ## Consuming it from Flutter
@@ -82,11 +84,18 @@ Rules that matter on the client side:
 
 - `studentId` is the **Firebase uid**. Never send names, emails, or matricules.
 - `studentIds` is a JSON-encoded array string, bounded by `AI_MAX_ROSTER`.
-- Send **sampled JPEG frames**, not video. 8 frames are enough; more are rejected.
+- Send **sampled JPEG frames**, not video, up to 8 MB each. 8 frames are enough;
+  more are rejected. Full-resolution classroom photos work: large frames are
+  searched at several scales so small faces in the back rows are found.
 - Call `/face/scan` with the session roster only, then let the teacher confirm.
   Persist attendance (with `methode: "face"`, `checkedByHuman: true`) in
   Firestore from the app.
 - If `AI_API_KEY` is set, send it as the `X-API-Key` header.
+- If `AI_FIREBASE_PROJECT_ID` is set, send `Authorization: Bearer <Firebase ID token>`
+  on every `/face/*` call. Enroll only for your own uid and only with
+  `biometricConsent: true` on your user document (else `403 CONSENT_REQUIRED`);
+  scan needs role `prof` or `admin`; read/delete need your own uid or role
+  `admin`. Errors: `401 UNAUTHORIZED`, `403 FORBIDDEN`, `503 AUTH_UNAVAILABLE`.
 
 Base URLs:
 
@@ -125,11 +134,11 @@ URL to use another instance (or set `AI_BASE_URL`).
 
 ```bash
 uv run pytest                      # fast suite, fake engine
-uv run pytest -m slow              # real dlib/face_recognition smoke test
+uv run pytest -m slow              # real YuNet/SFace smoke test (needs the models)
 uv run pytest --cov=app            # with coverage
 ```
 
-The fast suite never loads dlib. It uses a deterministic fake engine, so
+The fast suite never loads the ONNX models. It uses a deterministic fake engine, so
 matching, quality gates, aggregation, storage and HTTP shapes are testable in
 isolation. The slow test needs a real face image; it defaults to the prototype
 asset at `face_test/known_faces/the-dictator.png` and skips when that is absent.
@@ -139,7 +148,7 @@ Point it at any consented photo instead:
 AI_TEST_FACE=/path/to/face.jpg uv run pytest -m slow
 ```
 
-CI runs the fast suite without the native stack (`.github/workflows/ai-service.yml`).
+CI runs the fast suite only (`.github/workflows/ai-service.yml`).
 
 ## Configuration
 
@@ -150,14 +159,17 @@ Every value can be set through the environment (see `.env.example`).
 | `AI_DB_PATH` | `data/templates.sqlite3` | SQLite file for embeddings |
 | `AI_API_KEY` | unset | If set, required as `X-API-Key` on `/face/*` |
 | `AI_CORS_ORIGINS` | `*` | Comma-separated allowed origins |
-| `AI_DETECTOR_MODEL` | `hog` | `hog` (CPU) or `cnn` (needs CUDA) |
-| `AI_MATCH_DISTANCE` | `0.60` | Max Euclidean distance for a hit |
-| `AI_MIN_MARGIN` | `0.08` | Min gap to the runner-up student |
+| `AI_FIREBASE_PROJECT_ID` | unset | If set, require a Firebase ID token (bearer) on `/face/*` |
+| `AI_YUNET_MODEL` | `models/face_detection_yunet_2023mar.onnx` | YuNet detector file |
+| `AI_SFACE_MODEL` | `models/face_recognition_sface_2021dec.onnx` | SFace embedding file |
+| `AI_MATCH_DISTANCE` | `1.05` | Max L2 distance between unit vectors for a hit (about cosine 0.45) |
+| `AI_MIN_MARGIN` | `0.10` | Min gap to the runner-up student |
 | `AI_MIN_HITS` | `2` | Distinct frames needed to accept |
-| `AI_MIN_FACE_PX` | `80` | Skip faces smaller than this |
+| `AI_MIN_FACE_PX` | `80` | Enrollment: reject faces smaller than this |
+| `AI_SCAN_MIN_FACE_PX` | `32` | Scan: skip faces smaller than this |
 | `AI_TOP_K` | `3` | Candidates returned per detection |
 | `AI_MAX_FRAMES` | `8` | Frames per scan |
-| `AI_MAX_FRAME_BYTES` | `2097152` | Max bytes per frame |
+| `AI_MAX_FRAME_BYTES` | `8388608` | Max bytes per frame |
 | `AI_MAX_ENROLL_IMAGES` | `5` | Photos per enrollment |
 | `AI_MAX_ENROLL_IMAGE_BYTES` | `5242880` | Max bytes per enrollment photo |
 | `AI_MIN_ENROLL_ACCEPTED` | `2` | Usable photos required to enroll |
@@ -177,13 +189,16 @@ app/
   mappers.py         dataclass -> wire model
   errors.py          stable error envelope
   face/
-    engine.py        dlib/face_recognition wrapper (swappable in tests)
+    engine.py        OpenCV YuNet + SFace wrapper (swappable in tests)
+  auth.py            Firebase ID token check and user profile lookup
     quality.py       decode, blur, brightness, frame checks
     pipeline.py      enrollment and per-frame detection
     matching.py      distance, top-k, proposal aggregation
     uploads.py       upload/roster validation
     types.py         plain dataclasses
   store/sqlite_store.py  embeddings + audit events
+scripts/
+  fetch_models.py    downloads the ONNX models into models/
 tests/
   fakes.py           deterministic engine and image builder
 contract/
@@ -206,20 +221,17 @@ audit events stay in SQLite; attendance stays in Firestore.
 
 ## Known limits (deliberate for this step)
 
-- `X-API-Key` is a demo guard. Production must verify a Firebase ID token and a
-  teacher role, and restrict CORS to the app origin.
+- `X-API-Key` is a demo guard. Production should set `AI_FIREBASE_PROJECT_ID`
+  (without it, auth is off and a startup warning is logged) and restrict CORS to
+  the app origin.
 - SQLite is single-node. A real deployment would use Postgres or a vector store.
-- HOG detection is CPU-friendly but weak on small or angled faces; the CNN model
-  is available behind `AI_DETECTOR_MODEL=cnn`.
+- Changing `AI_MODEL_VERSION` hides older templates from scans; students must
+  re-enroll after a model change.
 - No liveness/anti-spoofing yet. Teacher confirmation is the current control.
 - No deployment target yet: the demo runs on the presenter's laptop over LAN.
 
 ## Troubleshooting
 
-- `ModuleNotFoundError: face_recognition` — install the native stack with
-  `uv sync --group face`, or run `uv sync --no-group face` if you only need the
-  routes, `/docs` and the fast tests.
-- `pkg_resources` import error — `face_recognition_models` still needs
-  `setuptools<81`; the `face` group pins it.
+- `model file missing` at startup — run `uv run python scripts/fetch_models.py`.
 - Emulator gets `Connection refused` — use `10.0.2.2`, not `localhost`, and run
   uvicorn with `--host 0.0.0.0`.

@@ -7,12 +7,12 @@ from app.face.types import Candidate, Detection, Proposal
 
 
 def distance_to_score(distance: float) -> float:
-    """Map distance to a 0..1 display helper.
+    """Cosine similarity of two unit vectors at this L2 distance, clamped to 0..1.
 
-    This is deliberately not a probability. The decision logic uses distance and
-    margin; the score only gives the UI something monotonic to show.
+    For unit vectors, cosine = 1 - d^2 / 2. This is not a probability. The
+    decision logic uses distance and margin; the score is a display helper.
     """
-    return max(0.0, min(1.0, 1.0 - float(distance)))
+    return max(0.0, min(1.0, 1.0 - float(distance) ** 2 / 2))
 
 
 def match_embedding(

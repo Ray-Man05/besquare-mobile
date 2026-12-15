@@ -134,7 +134,7 @@ def build_detections(
         frames_processed += 1
 
         for box in engine.detect(image):
-            if box.short_side < settings.min_face_px:
+            if box.short_side < settings.scan_min_face_px:
                 continue
             try:
                 embedding = engine.embed(image, box)

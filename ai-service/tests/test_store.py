@@ -24,7 +24,7 @@ def test_replace_and_read_embeddings(tmp_path: Path) -> None:
     )
     assert count == 2
 
-    templates = store.get_templates(["u1"])
+    templates = store.get_templates(["u1"], "model-1")
     assert list(templates) == ["u1"]
     assert len(templates["u1"]) == 2
     assert np.allclose(templates["u1"][0], embedding(0.1))
@@ -36,7 +36,7 @@ def test_replace_is_atomic_per_student(tmp_path: Path) -> None:
     store.replace_templates("u1", [embedding(0.1), embedding(0.2)], "v1", "model-1")
     store.replace_templates("u1", [embedding(0.3)], "v2", "model-2")
 
-    templates = store.get_templates(["u1"])
+    templates = store.get_templates(["u1"], "model-2")
     assert len(templates["u1"]) == 1
     assert np.allclose(templates["u1"][0], embedding(0.3))
 
@@ -46,13 +46,21 @@ def test_get_templates_filters_roster_and_dedupes(tmp_path: Path) -> None:
     store.replace_templates("u1", [embedding(0.1)], "v1", "model-1")
     store.replace_templates("u2", [embedding(0.2)], "v1", "model-1")
 
-    templates = store.get_templates(["u1", "u1", "u3"])
+    templates = store.get_templates(["u1", "u1", "u3"], "model-1")
     assert list(templates) == ["u1"]
+
+
+def test_get_templates_ignores_other_model_versions(tmp_path: Path) -> None:
+    store = make_store(tmp_path)
+    store.replace_templates("u1", [embedding(0.1)], "v1", "old-model")
+
+    assert store.get_templates(["u1"], "new-model") == {}
+    assert list(store.get_templates(["u1"], "old-model")) == ["u1"]
 
 
 def test_get_templates_with_empty_roster(tmp_path: Path) -> None:
     store = make_store(tmp_path)
-    assert store.get_templates([]) == {}
+    assert store.get_templates([], "model-1") == {}
 
 
 def test_status_for_unknown_student(tmp_path: Path) -> None:

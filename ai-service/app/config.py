@@ -5,8 +5,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 
+YUNET_FILE = "face_detection_yunet_2023mar.onnx"
+SFACE_FILE = "face_recognition_sface_2021dec.onnx"
+
+
 def _default_db_path() -> Path:
     return Path(__file__).resolve().parent.parent / "data" / "templates.sqlite3"
+
+
+def _default_model_path(name: str) -> Path:
+    return Path(__file__).resolve().parent.parent / "models" / name
 
 
 def _env_float(name: str, default: float) -> float:
@@ -22,14 +30,24 @@ def _env_int(name: str, default: int) -> int:
 @dataclass(frozen=True)
 class Settings:
     service_version: str = "0.1.0"
-    model_version: str = "face_recognition-dlib-128d-v1"
+    model_version: str = "opencv-yunet2023mar-sface2021dec-v1"
 
-    # Face detection / recognition.
-    detector_model: str = "hog"
-    match_distance: float = 0.60
-    min_margin: float = 0.08
+    # Face detection / recognition. match_distance is the L2 distance between
+    # unit vectors, so 1.05 is a cosine similarity of about 0.45.
+    yunet_model_path: Path = field(
+        default_factory=lambda: _default_model_path(YUNET_FILE)
+    )
+    sface_model_path: Path = field(
+        default_factory=lambda: _default_model_path(SFACE_FILE)
+    )
+    detector_score_threshold: float = 0.7
+    detector_nms_threshold: float = 0.3
+    detector_top_k: int = 5000
+    match_distance: float = 1.05
+    min_margin: float = 0.10
     min_hits: int = 2
-    min_face_px: int = 80
+    min_face_px: int = 80  # enrollment only
+    scan_min_face_px: int = 32
     top_k: int = 3
 
     # Enrollment.
@@ -42,7 +60,7 @@ class Settings:
 
     # Scan.
     max_frames: int = 8
-    max_frame_bytes: int = 2 * 1024 * 1024
+    max_frame_bytes: int = 8 * 1024 * 1024
     max_roster: int = 200
     frame_brightness_min: float = 0.08
     frame_brightness_max: float = 0.98
@@ -52,6 +70,7 @@ class Settings:
     db_path: Path = field(default_factory=_default_db_path)
     api_key: str | None = None
     cors_origins: tuple[str, ...] = ("*",)
+    firebase_project_id: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -62,11 +81,17 @@ class Settings:
         return cls(
             service_version=os.getenv("AI_SERVICE_VERSION", cls.service_version),
             model_version=os.getenv("AI_MODEL_VERSION", cls.model_version),
-            detector_model=os.getenv("AI_DETECTOR_MODEL", cls.detector_model),
+            yunet_model_path=Path(
+                os.getenv("AI_YUNET_MODEL", str(_default_model_path(YUNET_FILE)))
+            ),
+            sface_model_path=Path(
+                os.getenv("AI_SFACE_MODEL", str(_default_model_path(SFACE_FILE)))
+            ),
             match_distance=_env_float("AI_MATCH_DISTANCE", cls.match_distance),
             min_margin=_env_float("AI_MIN_MARGIN", cls.min_margin),
             min_hits=_env_int("AI_MIN_HITS", cls.min_hits),
             min_face_px=_env_int("AI_MIN_FACE_PX", cls.min_face_px),
+            scan_min_face_px=_env_int("AI_SCAN_MIN_FACE_PX", cls.scan_min_face_px),
             top_k=_env_int("AI_TOP_K", cls.top_k),
             max_enroll_images=_env_int(
                 "AI_MAX_ENROLL_IMAGES", cls.max_enroll_images
@@ -93,4 +118,5 @@ class Settings:
             db_path=Path(os.getenv("AI_DB_PATH", str(_default_db_path()))),
             api_key=os.getenv("AI_API_KEY") or None,
             cors_origins=cors_origins or ("*",),
+            firebase_project_id=os.getenv("AI_FIREBASE_PROJECT_ID") or None,
         )

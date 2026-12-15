@@ -84,7 +84,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
-          description: Invalid API key when one is configured
+          description: Invalid API key or missing/invalid bearer token when configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN, or CONSENT_REQUIRED on enrollment without biometric consent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: AUTH_UNAVAILABLE, Firebase keys or user profile could not be reached
           content:
             application/json:
               schema:
@@ -159,7 +171,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "401":
-          description: Invalid API key when one is configured
+          description: Invalid API key or missing/invalid bearer token when configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN, or CONSENT_REQUIRED on enrollment without biometric consent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: AUTH_UNAVAILABLE, Firebase keys or user profile could not be reached
           content:
             application/json:
               schema:
@@ -204,7 +228,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/FaceStatusResponse"
         "401":
-          description: Invalid API key when one is configured
+          description: Invalid API key or missing/invalid bearer token when configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN, or CONSENT_REQUIRED on enrollment without biometric consent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: AUTH_UNAVAILABLE, Firebase keys or user profile could not be reached
           content:
             application/json:
               schema:
@@ -222,7 +258,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeleteResponse"
         "401":
-          description: Invalid API key when one is configured
+          description: Invalid API key or missing/invalid bearer token when configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: FORBIDDEN, or CONSENT_REQUIRED on enrollment without biometric consent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: AUTH_UNAVAILABLE, Firebase keys or user profile could not be reached
           content:
             application/json:
               schema:
@@ -234,9 +282,15 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
+      description: Only enforced when AI_API_KEY is configured. Demo guard.
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Firebase ID token
       description: >
-        Only enforced when AI_API_KEY is configured. This is a demo mechanism;
-        production should verify a Firebase ID token and teacher role.
+        Only enforced when AI_FIREBASE_PROJECT_ID is configured. Enroll needs
+        uid == studentId and biometricConsent; scan needs role prof or admin;
+        status and delete need uid == studentId or role admin.
 
   schemas:
     HealthResponse:
@@ -287,12 +341,12 @@ components:
         distance:
           type: number
           minimum: 0
-          description: Minimum Euclidean distance across that student's templates. Lower is better.
+          description: Minimum L2 distance between unit vectors across that student's templates. Lower is better.
         score:
           type: number
           minimum: 0
           maximum: 1
-          description: Display helper only, not a probability. The decision uses distance and margin.
+          description: Cosine similarity of the unit vectors (1 - distance^2 / 2, clamped to 0..1). Display helper only, not a probability.
 
     Detection:
       type: object
@@ -326,6 +380,7 @@ components:
           type: number
           minimum: 0
           maximum: 1
+          description: Cosine similarity of the best hit. Display helper only.
         hits:
           type: integer
           minimum: 0

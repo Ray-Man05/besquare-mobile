@@ -9,6 +9,7 @@ class Box:
     right: int
     bottom: int
     left: int
+    landmarks: tuple[float, ...] = ()
 
     @property
     def width(self) -> int:

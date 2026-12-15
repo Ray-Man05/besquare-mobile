@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import secrets
 import time
 from typing import Annotated
@@ -8,8 +9,10 @@ from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic.alias_generators import to_camel
 
+from app.auth import Authenticator, Caller, FirebaseAuthenticator
 from app.config import Settings
 from app.errors import (
     ApiError,
@@ -17,7 +20,7 @@ from app.errors import (
     new_request_id,
     validation_error_handler,
 )
-from app.face.engine import DlibFaceEngine, FaceEngine
+from app.face.engine import FaceEngine, OpenCvFaceEngine
 from app.face.matching import aggregate_proposals
 from app.face.pipeline import build_detections, build_enrollments
 from app.face.uploads import (
@@ -49,6 +52,10 @@ TAGS_METADATA = [
 ]
 
 API_KEY_HEADER = "X-API-Key"
+STAFF_ROLES = {"prof", "admin"}
+
+logger = logging.getLogger(__name__)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def _camelize_body_schemas(schema: dict) -> dict:
@@ -82,14 +89,53 @@ def require_api_key(request: Request) -> None:
         raise ApiError(401, "UNAUTHORIZED", "missing or invalid API key")
 
 
+def require_caller(
+    request: Request,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(bearer_scheme)
+    ],
+) -> Caller | None:
+    authenticator: Authenticator | None = request.app.state.authenticator
+    if authenticator is None:
+        return None
+    if credentials is None:
+        raise ApiError(401, "UNAUTHORIZED", "missing bearer token")
+    uid = authenticator.verify(credentials.credentials)
+    return Caller(uid=uid, token=credentials.credentials)
+
+
+def _profile(request: Request, caller: Caller) -> dict:
+    return request.app.state.authenticator.profile(caller.token, caller.uid)
+
+
+def _require_role(request: Request, caller: Caller | None, roles: set[str]) -> None:
+    if caller is not None and _profile(request, caller)["role"] not in roles:
+        raise ApiError(403, "FORBIDDEN", "your role cannot do this")
+
+
+def _require_self_or_admin(
+    request: Request, caller: Caller | None, student_id: str
+) -> None:
+    if caller is not None and caller.uid != student_id:
+        _require_role(request, caller, {"admin"})
+
+
 def create_app(
     settings: Settings | None = None,
     store: SqliteTemplateStore | None = None,
     engine: FaceEngine | None = None,
+    authenticator: Authenticator | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     store = store or SqliteTemplateStore(settings.db_path)
-    engine = engine or DlibFaceEngine(settings.detector_model)
+    engine = engine or OpenCvFaceEngine(settings)
+    if authenticator is None and settings.firebase_project_id:
+        authenticator = FirebaseAuthenticator(settings.firebase_project_id)
+    if authenticator is None:
+        logger.warning(
+            "AI_FIREBASE_PROJECT_ID is not set: Firebase auth is disabled "
+            "(local development only)"
+        )
 
     store.initialize()
     started_at = time.monotonic()
@@ -108,6 +154,7 @@ def create_app(
     app.state.settings = settings
     app.state.store = store
     app.state.engine = engine
+    app.state.authenticator = authenticator
     app.state.clock = lambda: time.monotonic() - started_at
 
     app.add_middleware(
@@ -162,9 +209,11 @@ def create_app(
         responses={
             400: {"model": ErrorResponse},
             401: {"model": ErrorResponse},
+            403: {"model": ErrorResponse},
             413: {"model": ErrorResponse},
             415: {"model": ErrorResponse},
             422: {"model": ErrorResponse},
+            503: {"model": ErrorResponse},
         },
     )
     async def enroll_face(
@@ -177,9 +226,17 @@ def create_app(
         ],
         images: Annotated[list[UploadFile], File()],
         _: Annotated[None, Depends(require_api_key)],
+        caller: Annotated[Caller | None, Depends(require_caller)],
     ) -> EnrollResponse:
         state = request.app.state
         student_id = validate_student_id(student_id)
+        if caller is not None:
+            if caller.uid != student_id:
+                raise ApiError(403, "FORBIDDEN", "you can only enroll yourself")
+            if not _profile(request, caller)["biometricConsent"]:
+                raise ApiError(
+                    403, "CONSENT_REQUIRED", "biometric consent is not given"
+                )
         validate_enroll_count(len(images), settings)
 
         payloads: list[bytes] = []
@@ -229,9 +286,11 @@ def create_app(
         responses={
             400: {"model": ErrorResponse},
             401: {"model": ErrorResponse},
+            403: {"model": ErrorResponse},
             413: {"model": ErrorResponse},
             415: {"model": ErrorResponse},
             422: {"model": ErrorResponse},
+            503: {"model": ErrorResponse},
         },
     )
     async def scan_classroom(
@@ -243,8 +302,10 @@ def create_app(
         student_ids: Annotated[str, Form(alias="studentIds", min_length=2)],
         frames: Annotated[list[UploadFile], File()],
         _: Annotated[None, Depends(require_api_key)],
+        caller: Annotated[Caller | None, Depends(require_caller)],
     ) -> ScanResponse:
         state = request.app.state
+        _require_role(request, caller, STAFF_ROLES)
         roster = parse_student_ids(student_ids, settings.max_roster)
         validate_frame_count(len(frames), settings)
 
@@ -254,7 +315,7 @@ def create_app(
             check_image_bytes(data, settings.max_frame_bytes, index)
             payloads.append(data)
 
-        templates = state.store.get_templates(roster)
+        templates = state.store.get_templates(roster, settings.model_version)
         outcome = build_detections(payloads, templates, state.engine, settings)
         proposals = aggregate_proposals(
             outcome.detections, outcome.frames_processed, settings
@@ -280,14 +341,20 @@ def create_app(
         operation_id="getFaceStatus",
         response_model=FaceStatusResponse,
         response_model_exclude_none=True,
-        responses={401: {"model": ErrorResponse}},
+        responses={
+            401: {"model": ErrorResponse},
+            403: {"model": ErrorResponse},
+            503: {"model": ErrorResponse},
+        },
     )
     async def get_face_status(
         request: Request,
         student_id: str,
         _: Annotated[None, Depends(require_api_key)],
+        caller: Annotated[Caller | None, Depends(require_caller)],
     ) -> FaceStatusResponse:
         student_id = validate_student_id(student_id)
+        _require_self_or_admin(request, caller, student_id)
         status = request.app.state.store.status(student_id)
         if status is None:
             return FaceStatusResponse(
@@ -310,14 +377,20 @@ def create_app(
         tags=["face"],
         operation_id="deleteFaceTemplates",
         response_model=DeleteResponse,
-        responses={401: {"model": ErrorResponse}},
+        responses={
+            401: {"model": ErrorResponse},
+            403: {"model": ErrorResponse},
+            503: {"model": ErrorResponse},
+        },
     )
     async def delete_face_templates(
         request: Request,
         student_id: str,
         _: Annotated[None, Depends(require_api_key)],
+        caller: Annotated[Caller | None, Depends(require_caller)],
     ) -> DeleteResponse:
         student_id = validate_student_id(student_id)
+        _require_self_or_admin(request, caller, student_id)
         deleted, audit_id = request.app.state.store.delete_templates(
             student_id, settings.model_version
         )
@@ -341,6 +414,3 @@ def create_app(
     app.openapi = custom_openapi
 
     return app
-
-
-app = create_app()

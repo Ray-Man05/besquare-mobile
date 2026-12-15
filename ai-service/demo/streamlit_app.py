@@ -34,7 +34,7 @@ def _env_float(name: str, default: float) -> float:
         return default
 
 
-MATCH_DISTANCE = _env_float("AI_MATCH_DISTANCE", 0.60)
+MATCH_DISTANCE = _env_float("AI_MATCH_DISTANCE", 1.05)
 
 
 # --------------------------------------------------------------------------- #
@@ -55,14 +55,14 @@ def start_local_api() -> tuple[bool, str]:
     try:
         import uvicorn
 
-        from app.main import app as fastapi_app
+        from app.main import create_app
     except Exception as exc:
         return False, f"Could not import the service: {exc}"
 
     try:
         server = uvicorn.Server(
             uvicorn.Config(
-                fastapi_app, host="127.0.0.1", port=8000, log_level="warning"
+                create_app(), host="127.0.0.1", port=8000, log_level="warning"
             )
         )
         threading.Thread(target=server.run, daemon=True, name="ai-api").start()
@@ -309,7 +309,7 @@ def main() -> None:
             st.error("API not reachable")
             st.caption(detail)
             st.caption(
-                "Or start it manually: `uv run uvicorn app.main:app --port 8000`"
+                "Or start it manually: `uv run uvicorn app.main:create_app --factory --port 8000`"
             )
 
         if st.button("Retry connection"):

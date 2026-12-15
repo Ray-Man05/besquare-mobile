@@ -77,7 +77,7 @@ def png_bytes(image: np.ndarray) -> bytes:
 class FakeEngine:
     """Deterministic face engine used by the fast test suite.
 
-    It never loads dlib. Tags let a test say "this image shows student 3" without
+    It never loads the ONNX models. Tags let a test say "this image shows student 3" without
     depending on real recognition quality.
     """
 

@@ -14,11 +14,13 @@ the generated schema (`/openapi.json`) with this file in a test.
 | Wire casing | `camelCase` | matches the Flutter/Dart side and the existing Firestore model |
 | Identity | `studentId` = Firebase uid | no names, emails, or matricules in the AI service |
 | Scan roster | explicit `studentIds` JSON array in a form field | bounds 1:N search, no Firestore access from the AI service |
-| Frame limit | 8 frames, ~2 MB each | enough evidence, bounded upload |
+| Frame limit | 8 frames, 8 MB each | enough evidence, bounded upload |
 | Enrollment limit | 5 images, at least 2 usable | matches the cahier (multiple photos) |
 | Embeddings | never returned, never in Firestore | privacy and the project rules |
 | Attendance | never written by this service | teacher validation is mandatory |
-| Score | display helper only | decision uses distance + margin |
+| Distance | L2 between unit vectors | SFace embeddings are L2-normalized; hit threshold 1.05 |
+| Score | cosine similarity, display helper only | `1 - d²/2` clamped to 0..1; decision uses distance + margin |
+| Auth | Firebase ID token as `Authorization: Bearer`, when `AI_FIREBASE_PROJECT_ID` is set | roles and consent come from the caller's own `users/{uid}` document |
 | Delete | idempotent | safe retries on consent withdrawal |
 
 ## Endpoint summary
@@ -61,4 +63,17 @@ Replace `photo.jpg` / `frame.jpg` with any consented JPEG or PNG. For a quick
 manual check in this repository, `../face_test/known_faces/the-dictator.png`
 works when running from `ai-service/`.
 
-If `AI_API_KEY` is set, add `-H "X-API-Key: ..."` to every request.
+If `AI_API_KEY` is set, add `-H "X-API-Key: ..."` to every request. If
+`AI_FIREBASE_PROJECT_ID` is set, add `-H "Authorization: Bearer <ID token>"`.
+
+## Authorization
+
+| Endpoint | Allowed |
+|---|---|
+| `GET /health` | anyone |
+| `POST /face/enroll` | caller uid equals `studentId` and `biometricConsent` is true |
+| `POST /face/scan` | role `prof` or `admin` |
+| `GET`, `DELETE /face/{studentId}` | caller uid equals `studentId`, or role `admin` |
+
+Error codes: `UNAUTHORIZED` (401), `FORBIDDEN` (403), `CONSENT_REQUIRED` (403),
+`AUTH_UNAVAILABLE` (503, token keys or Firestore unreachable).

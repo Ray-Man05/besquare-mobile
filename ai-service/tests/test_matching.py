@@ -35,9 +35,10 @@ def detection(
 
 def test_distance_to_score_is_bounded() -> None:
     assert distance_to_score(0.0) == 1.0
-    assert distance_to_score(0.25) == 0.75
+    assert distance_to_score(1.0) == 0.5
     assert distance_to_score(2.0) == 0.0
-    assert distance_to_score(-1.0) == 1.0
+    assert distance_to_score(3.0) == 0.0
+    assert abs(distance_to_score(1.05) - 0.44875) < 1e-9
 
 
 def test_match_embedding_sorts_and_limits() -> None:

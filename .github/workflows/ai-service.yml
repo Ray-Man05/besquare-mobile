@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   test:
-    name: FastAPI tests (no native model)
+    name: FastAPI tests (fast suite)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -33,8 +33,8 @@ jobs:
       - name: Install Python
         run: uv python install 3.11
 
-      - name: Sync dependencies (skip dlib/face_recognition)
-        run: uv sync --group dev --no-group face
+      - name: Sync dependencies
+        run: uv sync
 
       - name: Run fast suite
-        run: uv run --no-group face pytest -m "not slow" --cov=app --cov-report=term-missing:skip-covered
+        run: uv run pytest -m "not slow" --cov=app --cov-report=term-missing:skip-covered

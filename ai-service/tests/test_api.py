@@ -64,7 +64,7 @@ def test_health_reports_model_and_counts(client: TestClient) -> None:
     payload = body(response)
     assert payload["status"] == "ok"
     assert payload["serviceVersion"] == "0.1.0"
-    assert payload["modelVersion"].startswith("face_recognition")
+    assert payload["modelVersion"].startswith("opencv")
     assert payload["templatesLoaded"] == 0
     assert payload["uptimeSeconds"] >= 0
     assert response.headers["x-request-id"].startswith("req_")
