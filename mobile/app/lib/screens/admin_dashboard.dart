@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/classe.dart';
 import '../models/user.dart';
 import '../widgets/app_theme.dart';
@@ -29,7 +29,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
+    final state = context.watch<AppState>();
 
     return Scaffold(
       appBar: AppBar(
@@ -44,14 +44,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
           HeaderIconButton(
             icon: AppIcons.signOut,
             tooltip: 'Déconnexion',
-            onPressed: () {
-              state.logout();
-              Navigator.pushNamedAndRemoveUntil(
-                context,
-                '/login',
-                (_) => false,
-              );
-            },
+            onPressed: state.signOut,
           ),
           const SizedBox(width: 16),
         ],
@@ -86,7 +79,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   // --- Aperçu ---
 
-  Widget _overviewTab(MockAppState state) {
+  Widget _overviewTab(AppState state) {
     final rate = state.globalAttendanceRate();
     final totalStudents = state.etudiants.length;
     final consented = state.consentedStudentsCount;
@@ -360,7 +353,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     _ => 'Étudiant',
   };
 
-  Widget _usersTab(MockAppState state) {
+  Widget _usersTab(AppState state) {
     final q = _searchQuery.trim().toLowerCase();
     final filtered = state.users.where((u) {
       final matchesRole = _roleFilter == 'all' || u.role == _roleFilter;
@@ -425,7 +418,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  Widget _userCard(MockAppState state, User u) {
+  Widget _userCard(AppState state, User u) {
     final isSelf = u.id == state.currentUser?.id;
 
     return AppCard(
@@ -509,7 +502,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   // --- Classes ---
 
-  Widget _classesTab(MockAppState state) {
+  Widget _classesTab(AppState state) {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
@@ -534,7 +527,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  Widget _classCard(MockAppState state, Classe c) {
+  Widget _classCard(AppState state, Classe c) {
     final profNames = c.profIds
         .map((id) => state.userById(id)?.nomComplet)
         .whereType<String>()
@@ -592,10 +585,11 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
   // --- Dialogues & feuilles ---
 
-  void _showUserDialog(MockAppState state, {User? existing}) {
+  void _showUserDialog(AppState state, {User? existing}) {
     final nomCtrl = TextEditingController(text: existing?.nom ?? '');
     final prenomCtrl = TextEditingController(text: existing?.prenom ?? '');
     final emailCtrl = TextEditingController(text: existing?.email ?? '');
+    final passwordCtrl = TextEditingController();
     final matriculeCtrl = TextEditingController(
       text: existing?.matricule ?? '',
     );
@@ -608,6 +602,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         : (classNames.isNotEmpty ? classNames.first : null);
     bool consent = existing?.biometricConsent ?? false;
     String? error;
+    bool saving = false;
 
     showDialog<void>(
       context: context,
@@ -637,10 +632,24 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 const SizedBox(height: 12),
                 TextField(
                   controller: emailCtrl,
+                  // L'email est l'identifiant Firebase Auth : il ne change pas ici.
+                  enabled: existing == null,
                   keyboardType: TextInputType.emailAddress,
                   autocorrect: false,
                   decoration: const InputDecoration(labelText: 'Email'),
                 ),
+                if (existing == null) ...[
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: passwordCtrl,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Mot de passe initial',
+                      helperText:
+                          '6 caractères minimum, à transmettre à la personne.',
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 TextField(
                   controller: matriculeCtrl,
@@ -718,54 +727,79 @@ class _AdminDashboardState extends State<AdminDashboard> {
               child: const Text('Annuler'),
             ),
             ElevatedButton(
-              onPressed: () {
-                final email = emailCtrl.text.trim();
-                final emailTaken = state.users.any(
-                  (u) =>
-                      u.id != existing?.id &&
-                      u.email.toLowerCase() == email.toLowerCase(),
-                );
-                final problem =
-                    nomCtrl.text.trim().isEmpty ||
-                        prenomCtrl.text.trim().isEmpty
-                    ? 'Le prénom et le nom sont obligatoires.'
-                    : !email.contains('@')
-                    ? 'Saisissez une adresse email valide.'
-                    : emailTaken
-                    ? 'Cette adresse email est déjà utilisée.'
-                    : null;
-                if (problem != null) {
-                  setDialogState(() => error = problem);
-                  return;
-                }
-                HapticFeedback.lightImpact();
-                if (existing == null) {
-                  state.addUser(
-                    nom: nomCtrl.text,
-                    prenom: prenomCtrl.text,
-                    email: email,
-                    role: role,
-                    groupe: role == 'etudiant' ? groupe : null,
-                    matricule: matriculeCtrl.text,
-                    biometricConsent: role == 'etudiant' ? consent : false,
-                  );
-                } else {
-                  state.updateUser(
-                    existing.copyWith(
-                      nom: nomCtrl.text.trim(),
-                      prenom: prenomCtrl.text.trim(),
-                      email: email,
-                      role: role,
-                      groupe: role == 'etudiant' ? groupe : null,
-                      clearGroupe: role != 'etudiant',
-                      matricule: matriculeCtrl.text.trim(),
-                      clearMatricule: matriculeCtrl.text.trim().isEmpty,
-                      biometricConsent: role == 'etudiant' ? consent : false,
-                    ),
-                  );
-                }
-                Navigator.pop(ctx);
-              },
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final email = emailCtrl.text.trim();
+                      final emailTaken = state.users.any(
+                        (u) =>
+                            u.id != existing?.id &&
+                            u.email.toLowerCase() == email.toLowerCase(),
+                      );
+                      final problem =
+                          nomCtrl.text.trim().isEmpty ||
+                              prenomCtrl.text.trim().isEmpty
+                          ? 'Le prénom et le nom sont obligatoires.'
+                          : !email.contains('@')
+                          ? 'Saisissez une adresse email valide.'
+                          : emailTaken
+                          ? 'Cette adresse email est déjà utilisée.'
+                          : existing == null && passwordCtrl.text.length < 6
+                          ? 'Le mot de passe doit contenir au moins 6 caractères.'
+                          : null;
+                      if (problem != null) {
+                        setDialogState(() => error = problem);
+                        return;
+                      }
+                      HapticFeedback.lightImpact();
+                      if (existing != null) {
+                        save(
+                          context,
+                          state.updateUser(
+                            existing.copyWith(
+                              nom: nomCtrl.text.trim(),
+                              prenom: prenomCtrl.text.trim(),
+                              role: role,
+                              groupe: role == 'etudiant' ? groupe : null,
+                              clearGroupe: role != 'etudiant',
+                              matricule: matriculeCtrl.text.trim(),
+                              clearMatricule: matriculeCtrl.text.trim().isEmpty,
+                              biometricConsent: role == 'etudiant'
+                                  ? consent
+                                  : false,
+                            ),
+                          ),
+                        );
+                        Navigator.pop(ctx);
+                        return;
+                      }
+                      // La création du compte passe par le serveur : le dialogue attend la réponse.
+                      setDialogState(() {
+                        saving = true;
+                        error = null;
+                      });
+                      try {
+                        await state.addUser(
+                          nom: nomCtrl.text,
+                          prenom: prenomCtrl.text,
+                          email: email,
+                          password: passwordCtrl.text,
+                          role: role,
+                          groupe: role == 'etudiant' ? groupe : null,
+                          matricule: matriculeCtrl.text,
+                          biometricConsent: role == 'etudiant'
+                              ? consent
+                              : false,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      } catch (e) {
+                        if (!ctx.mounted) return;
+                        setDialogState(() {
+                          saving = false;
+                          error = errorMessage(e);
+                        });
+                      }
+                    },
               child: Text(existing == null ? 'Créer' : 'Enregistrer'),
             ),
           ],
@@ -774,7 +808,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  void _confirmDeleteUser(MockAppState state, User u) {
+  void _confirmDeleteUser(AppState state, User u) {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -791,7 +825,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
               foregroundColor: cDanger(ctx),
             ),
             onPressed: () {
-              state.deleteUser(u.id);
+              save(context, state.deleteUser(u.id));
               Navigator.pop(ctx);
             },
             child: const Text('Supprimer'),
@@ -801,7 +835,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
-  void _showCreateClassDialog(MockAppState state) {
+  void _showCreateClassDialog(AppState state) {
     final nomCtrl = TextEditingController();
     final codeCtrl = TextEditingController();
     final selectedProfs = <String>{
@@ -897,10 +931,13 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   return;
                 }
                 HapticFeedback.lightImpact();
-                state.createClass(
-                  nom: nomCtrl.text,
-                  code: codeCtrl.text,
-                  profIds: selectedProfs.toList(),
+                save(
+                  context,
+                  state.createClass(
+                    nom: nomCtrl.text,
+                    code: codeCtrl.text,
+                    profIds: selectedProfs.toList(),
+                  ),
                 );
                 Navigator.pop(ctx);
               },

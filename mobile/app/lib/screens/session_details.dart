@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/demo_data.dart';
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/presence.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
@@ -28,9 +27,9 @@ const _pluriels = {
 const _h20 = EdgeInsets.symmetric(horizontal: 20);
 
 class SessionDetails extends StatefulWidget {
-  final Seance? seance;
+  final Seance seance;
 
-  const SessionDetails({super.key, this.seance});
+  const SessionDetails({super.key, required this.seance});
 
   @override
   State<SessionDetails> createState() => _SessionDetailsState();
@@ -41,10 +40,8 @@ class _SessionDetailsState extends State<SessionDetails> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
-    final routeSeance = ModalRoute.of(context)?.settings.arguments as Seance?;
-    final seanceTarget = widget.seance ?? routeSeance ?? DemoData.seanceOuverte;
-    final seance = state.seanceById(seanceTarget.id) ?? seanceTarget;
+    final state = context.watch<AppState>();
+    final seance = state.seanceById(widget.seance.id) ?? widget.seance;
 
     final me = state.currentUser;
     if (me?.role == 'etudiant') return _studentView(state, seance, me!);
@@ -188,7 +185,7 @@ class _SessionDetailsState extends State<SessionDetails> {
 
   // Vue étudiant en lecture seule : sa présence et sa réclamation, sans outils
   // de pointage, sans les autres étudiants et sans fermeture de séance.
-  Widget _studentView(MockAppState state, Seance seance, User me) {
+  Widget _studentView(AppState state, Seance seance, User me) {
     final classe = state.classById(seance.classeId);
     final prof = state.userById(seance.profId);
     final p = state.presenceFor(seance.id, me.id);
@@ -500,7 +497,7 @@ class _SessionDetailsState extends State<SessionDetails> {
   }
 
   Widget _studentRow(
-    MockAppState state,
+    AppState state,
     Seance seance,
     User student,
     String statutActuel,
@@ -556,12 +553,13 @@ class _SessionDetailsState extends State<SessionDetails> {
             borderRadius: BorderRadius.circular(12),
             initialValue: statutActuel,
             onSelected: (newStatut) {
-              state.setPresence(
-                seanceId: seance.id,
-                etudiantId: student.id,
-                statut: newStatut,
-                methode: 'manuel',
-                checkedByHuman: true,
+              save(
+                context,
+                state.setPresence(
+                  seanceId: seance.id,
+                  etudiantId: student.id,
+                  statut: newStatut,
+                ),
               );
             },
             itemBuilder: (ctx) => [
@@ -602,11 +600,7 @@ class _SessionDetailsState extends State<SessionDetails> {
     );
   }
 
-  Future<void> _confirmClose(
-    MockAppState state,
-    Seance seance,
-    int absents,
-  ) async {
+  Future<void> _confirmClose(AppState state, Seance seance, int absents) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -634,7 +628,7 @@ class _SessionDetailsState extends State<SessionDetails> {
     if (confirmed != true) return;
     if (!mounted) return;
     HapticFeedback.mediumImpact();
-    state.closeSession(seance.id);
+    save(context, state.closeSession(seance.id));
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('Séance fermée. Les étudiants absents ont été notifiés.'),
@@ -704,11 +698,7 @@ class _SessionDetailsState extends State<SessionDetails> {
   }
 
   // Simulation Bottom Sheet — Scan Facial IA
-  void _showFaceScanSheet(
-    MockAppState state,
-    Seance seance,
-    List<User> students,
-  ) {
+  void _showFaceScanSheet(AppState state, Seance seance, List<User> students) {
     // Étudiants ayant consenti à la biométrie (Loi 09-08)
     final optedInStudents = students.where((s) => s.biometricConsent).toList();
 
@@ -791,11 +781,14 @@ class _SessionDetailsState extends State<SessionDetails> {
                             }
                           });
                           HapticFeedback.lightImpact();
-                          state.applyBatchPresences(
-                            seanceId: seance.id,
-                            validatedStudentScores: validated,
-                            methode: 'face',
-                            modelVersion: 'face_recognition-v1',
+                          save(
+                            context,
+                            state.applyBatchPresences(
+                              seanceId: seance.id,
+                              validatedStudentScores: validated,
+                              methode: 'face',
+                              modelVersion: 'face_recognition-v1',
+                            ),
                           );
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -817,7 +810,7 @@ class _SessionDetailsState extends State<SessionDetails> {
 
   // Simulation Bottom Sheet — Appel Vocal STT
   void _showVoiceRollCallSheet(
-    MockAppState state,
+    AppState state,
     Seance seance,
     List<User> students,
   ) {
@@ -885,10 +878,13 @@ class _SessionDetailsState extends State<SessionDetails> {
                             }
                           });
                           HapticFeedback.lightImpact();
-                          state.applyBatchPresences(
-                            seanceId: seance.id,
-                            validatedStudentScores: validated,
-                            methode: 'voice',
+                          save(
+                            context,
+                            state.applyBatchPresences(
+                              seanceId: seance.id,
+                              validatedStudentScores: validated,
+                              methode: 'voice',
+                            ),
                           );
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context).showSnackBar(
@@ -909,7 +905,7 @@ class _SessionDetailsState extends State<SessionDetails> {
   }
 
   // Dialog Code QR
-  void _showQrDialog(MockAppState state, Seance seance, List<User> students) {
+  void _showQrDialog(AppState state, Seance seance, List<User> students) {
     String? selectedStudentId = students.isNotEmpty ? students.first.id : null;
 
     showDialog<void>(
@@ -993,12 +989,14 @@ class _SessionDetailsState extends State<SessionDetails> {
                 ),
                 onPressed: () {
                   HapticFeedback.lightImpact();
-                  state.setPresence(
-                    seanceId: seance.id,
-                    etudiantId: selectedStudentId!,
-                    statut: 'present',
-                    methode: 'qr',
-                    checkedByHuman: true,
+                  save(
+                    context,
+                    state.setPresence(
+                      seanceId: seance.id,
+                      etudiantId: selectedStudentId!,
+                      statut: 'present',
+                      methode: 'qr',
+                    ),
                   );
                   Navigator.pop(ctx);
                   final s = state.userById(selectedStudentId!);

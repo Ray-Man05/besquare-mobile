@@ -5,8 +5,22 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../state/app_state.dart';
 import 'app_theme.dart';
 import 'app_icons.dart';
+
+/// Attend une écriture Firestore ; en cas d'échec, l'erreur s'affiche en bas de
+/// l'écran et le résultat vaut null. Inutile d'attendre pour mettre l'écran à
+/// jour : l'écoute locale reçoit l'écriture tout de suite.
+Future<T?> save<T>(BuildContext context, Future<T> write) async {
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    return await write;
+  } catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
+    return null;
+  }
+}
 
 // --- Formats de date (sans dépendance à la locale intl) ---
 const _mois = [

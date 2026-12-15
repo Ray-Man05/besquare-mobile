@@ -1,0 +1,149 @@
+rules_version = '2';
+
+// Accès à la base BeSquare. Le rôle vient du profil users/{uid}, que seule
+// l'administration crée : un compte sans profil ne lit ni n'écrit rien.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isMember() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function role() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isMember() && role() == 'admin';
+    }
+
+    function isStaff() {
+      return isMember() && role() in ['admin', 'prof'];
+    }
+
+    function isSelf(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // L'écriture ne modifie que ces champs du document.
+    function onlyChanges(fields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+    }
+
+    // Un enseignant gère ses propres séances, l'administration toutes.
+    function managesSession(seance) {
+      return isAdmin() || (isStaff() && seance.profId == request.auth.uid);
+    }
+
+    function session(id) {
+      return get(/databases/$(database)/documents/sessions/$(id)).data;
+    }
+
+    // État après l'écriture : la séance peut être créée dans le même lot que ses présences.
+    function sessionAfter(id) {
+      return getAfter(/databases/$(database)/documents/sessions/$(id)).data;
+    }
+
+    // L'enseignant connecté est responsable de cette classe (classes/{id}.profIds).
+    function teachesClass(classId) {
+      return role() == 'prof'
+        && exists(/databases/$(database)/documents/classes/$(classId))
+        && request.auth.uid in get(/databases/$(database)/documents/classes/$(classId)).data.profIds;
+    }
+
+    // Profil d'un étudiant rattaché (classeId) à une classe de l'enseignant connecté.
+    // Les filtres role et classeId de la requête suffisent à le démontrer : une
+    // lecture de liste passe par where('role', ==, 'etudiant') + where('classeId', ==, id).
+    function isAssignedStudent(profile) {
+      return profile.role == 'etudiant' && teachesClass(profile.classeId);
+    }
+
+    // Lien étudiant -> classe : classeId (référence) et groupe (nom affiché) vont ensemble.
+    // Les autres rôles n'ont ni l'un ni l'autre.
+    function validClassLink(profile) {
+      let classeId = profile.get('classeId', null);
+      let groupe = profile.get('groupe', null);
+      return (classeId == null && groupe == null)
+        || (profile.role == 'etudiant'
+          && classeId is string
+          && exists(/databases/$(database)/documents/classes/$(classeId))
+          && groupe == get(/databases/$(database)/documents/classes/$(classeId)).data.nom);
+    }
+
+    // Forme d'un profil écrit par l'administration.
+    function validProfile(profile) {
+      return profile.keys().hasOnly(['nom', 'prenom', 'email', 'role', 'groupe', 'classeId', 'matricule', 'biometricConsent'])
+        && profile.keys().hasAll(['nom', 'prenom', 'email', 'role', 'biometricConsent'])
+        && profile.nom is string
+        && profile.prenom is string
+        && profile.email is string
+        && profile.role in ['admin', 'prof', 'etudiant']
+        && profile.biometricConsent is bool
+        && validClassLink(profile);
+    }
+
+    // Un étudiant prévient l'enseignant de la réclamation qu'il dépose dans le même lot.
+    function alertsProfOfOwnComplaint() {
+      let alert = request.resource.data;
+      let complaint = getAfter(/databases/$(database)/documents/complaints/$(alert.entityId)).data;
+      return alert.type == 'complaint'
+        && complaint.etudiantId == request.auth.uid
+        && alert.userId == session(complaint.seanceId).profId;
+    }
+
+    // Lecture des profils :
+    //  - chacun lit le sien (isSelf : à la connexion, un compte sans profil apprend qu'il n'en a pas) ;
+    //  - l'administration lit tous les profils ;
+    //  - un enseignant lit les étudiants dont classeId désigne une de ses classes, et eux seuls ;
+    //  - un étudiant ne lit que son propre profil (lecture par identifiant, jamais en liste).
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isAdmin() || isAssignedStudent(resource.data);
+      allow create: if isAdmin() && validProfile(request.resource.data);
+      allow delete: if isAdmin();
+      // L'administration écrit des profils complets et cohérents. Chacun gère son
+      // consentement biométrique (Loi 09-08) : rôle, classe, identité restent hors de sa portée.
+      allow update: if (isAdmin() && validProfile(request.resource.data))
+        || (isSelf(uid)
+          && onlyChanges(['biometricConsent'])
+          && request.resource.data.biometricConsent is bool);
+    }
+
+    match /classes/{classId} {
+      allow read: if isMember();
+      allow write: if isAdmin();
+    }
+
+    match /sessions/{sessionId} {
+      allow read: if isMember();
+      allow create: if managesSession(request.resource.data);
+      allow update: if managesSession(resource.data) && managesSession(request.resource.data);
+    }
+
+    // Identifiant {seanceId}_{etudiantId} : une seule présence par étudiant et par séance.
+    match /attendance/{id} {
+      allow read: if isStaff() || isSelf(resource.data.etudiantId);
+      allow create, update: if id == request.resource.data.seanceId + '_' + request.resource.data.etudiantId
+        && managesSession(sessionAfter(request.resource.data.seanceId));
+      allow delete: if isAdmin();
+    }
+
+    match /complaints/{id} {
+      allow read: if isStaff() || isSelf(resource.data.etudiantId);
+      allow create: if isMember()
+        && isSelf(request.resource.data.etudiantId)
+        && request.resource.data.statut == 'pending';
+      // Décision de l'enseignant de la séance (ou de l'administration).
+      allow update: if managesSession(session(resource.data.seanceId))
+        && onlyChanges(['statut', 'reviewedBy', 'reviewedAt', 'reviewReason']);
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{id} {
+      allow read: if isSelf(resource.data.userId) || isAdmin();
+      allow create: if isStaff() || alertsProfOfOwnComplaint();
+      allow update: if isSelf(resource.data.userId) && onlyChanges(['read']);
+      allow delete: if isAdmin();
+    }
+  }
+}

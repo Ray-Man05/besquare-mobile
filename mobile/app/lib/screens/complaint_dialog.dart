@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/presence.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
@@ -18,7 +18,7 @@ import '../widgets/ui.dart';
 bool isClaimable(Presence p) => p.statut == 'absent' || p.statut == 'retard';
 
 /// Réclamations en attente ou acceptées, par séance : une seule réclamation active par séance.
-Map<String, Reclamation> activeClaims(MockAppState state, String studentId) => {
+Map<String, Reclamation> activeClaims(AppState state, String studentId) => {
   for (final r in state.reclamationsForStudent(studentId))
     if (r.statut != 'rejected') r.seanceId: r,
 };
@@ -29,7 +29,7 @@ Future<bool> showSubmitComplaintDialog(
   required User student,
   String? initialSeanceId,
 }) async {
-  final state = context.read<MockAppState>();
+  final state = context.read<AppState>();
   // Absences / retards sans réclamation active, et uniquement ceux de l'étudiant.
   final claims = activeClaims(state, student.id);
   final eligibleSeances = state
@@ -159,11 +159,14 @@ Future<bool> showSubmitComplaintDialog(
                       );
                       return;
                     }
-                    state.submitReclamation(
-                      etudiantId: student.id,
-                      seanceId: selectedSeanceId!,
-                      raison: raison,
-                      text: textCtrl.text,
+                    save(
+                      context,
+                      state.submitReclamation(
+                        etudiantId: student.id,
+                        seanceId: selectedSeanceId!,
+                        raison: raison,
+                        text: textCtrl.text,
+                      ),
                     );
                     HapticFeedback.lightImpact();
                     Navigator.pop(ctx, true);

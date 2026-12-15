@@ -5,23 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/classe.dart';
-import '../models/presence.dart';
 import '../models/seance.dart';
 import '../models/user.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/ui.dart';
-
-/// Participation : présents + excusés sur le total (même définition que l'historique).
-double attendanceRate(Iterable<Presence> records) {
-  if (records.isEmpty) return 0.0;
-  final attended = records
-      .where((p) => p.statut == 'present' || p.statut == 'excuse')
-      .length;
-  return attended / records.length;
-}
 
 /// Ligne de liste des pages de détail : visuel optionnel, titre, méta (mono), valeur à droite.
 class DetailRow extends StatelessWidget {
@@ -89,7 +79,7 @@ class DetailRow extends StatelessWidget {
 /// Ligne de séance : titre, date et heure, statut et participation.
 Widget seanceRow(
   BuildContext context,
-  MockAppState state,
+  AppState state,
   Seance s, {
   bool showClass = false,
   bool canOpen = true,
@@ -128,7 +118,7 @@ class ClassDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
+    final state = context.watch<AppState>();
     final c = state.classById(classe.id) ?? classe;
     final me = state.currentUser;
     final isAdmin = me?.role == 'admin';
@@ -297,7 +287,7 @@ class ClassDetail extends StatelessWidget {
 
 /// Feuille d'affectation (enseignants + étudiants) d'une classe, réservée à l'admin.
 void showClassRosterSheet(BuildContext context, Classe classe) {
-  final state = context.read<MockAppState>();
+  final state = context.read<AppState>();
   final selectedStudents = Set<String>.from(classe.studentIds);
   final selectedProfs = Set<String>.from(classe.profIds);
 
@@ -407,10 +397,13 @@ void showClassRosterSheet(BuildContext context, Classe classe) {
                   child: ElevatedButton(
                     onPressed: () {
                       HapticFeedback.lightImpact();
-                      state.updateClassRoster(
-                        classe.id,
-                        studentIds: selectedStudents.toList(),
-                        profIds: selectedProfs.toList(),
+                      save(
+                        context,
+                        state.updateClassRoster(
+                          classe.id,
+                          studentIds: selectedStudents.toList(),
+                          profIds: selectedProfs.toList(),
+                        ),
                       );
                       Navigator.pop(ctx);
                       ScaffoldMessenger.of(context).showSnackBar(

@@ -5,8 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../mock_data/demo_data.dart';
-import '../mock_data/mock_app_state.dart';
+import '../state/app_state.dart';
 import '../models/app_notification.dart';
 import '../models/presence.dart';
 import '../models/reclamation.dart';
@@ -44,15 +43,8 @@ class _StudentHomeState extends State<StudentHome> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<MockAppState>();
-    final routeUser = ModalRoute.of(context)?.settings.arguments as User?;
-    final studentTarget =
-        (state.currentUser?.role == 'etudiant'
-            ? state.currentUser
-            : routeUser) ??
-        DemoData.etudiant1;
-
-    final student = state.userById(studentTarget.id) ?? studentTarget;
+    final state = context.watch<AppState>();
+    final student = state.currentUser!;
     final unreadCount = state.unreadNotificationsCount(student.id);
 
     return Scaffold(
@@ -73,14 +65,7 @@ class _StudentHomeState extends State<StudentHome> {
           HeaderIconButton(
             icon: AppIcons.signOut,
             tooltip: 'Déconnexion',
-            onPressed: () {
-              state.logout();
-              Navigator.pushNamedAndRemoveUntil(
-                context,
-                '/login',
-                (_) => false,
-              );
-            },
+            onPressed: state.signOut,
           ),
           const SizedBox(width: 16),
         ],
@@ -126,7 +111,7 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
   // Onglet 1 : Présences & Statistiques personnelles
-  Widget _presencesTab(MockAppState state, User student) {
+  Widget _presencesTab(AppState state, User student) {
     final presences = state.presencesForStudent(student.id);
     final taux = state.tauxPresenceForStudent(student.id);
     final claims = activeClaims(state, student.id);
@@ -310,7 +295,7 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
   Widget _presenceRow(
-    MockAppState state,
+    AppState state,
     User student,
     Presence p,
     Reclamation? claim,
@@ -397,7 +382,7 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
   // Onglet 2 : Réclamations
-  Widget _reclamationsTab(MockAppState state, User student) {
+  Widget _reclamationsTab(AppState state, User student) {
     final list = state.reclamationsForStudent(student.id);
     final pending = list.where((r) => r.statut == 'pending').length;
 
@@ -429,7 +414,7 @@ class _StudentHomeState extends State<StudentHome> {
     );
   }
 
-  Widget _reclamationItem(MockAppState state, Reclamation r) {
+  Widget _reclamationItem(AppState state, Reclamation r) {
     final seance = state.seanceById(r.seanceId);
     final style = reclamationStyle(context, r.statut);
 
@@ -506,7 +491,7 @@ class _StudentHomeState extends State<StudentHome> {
   }
 
   // Onglet 3 : Alertes & Profil (Notifications + Consentement Loi 09-08)
-  Widget _alertsAndProfileTab(MockAppState state, User student) {
+  Widget _alertsAndProfileTab(AppState state, User student) {
     final notifications = state.notificationsForUser(student.id);
     final unreadCount = state.unreadNotificationsCount(student.id);
     final consent = student.biometricConsent;
@@ -608,7 +593,7 @@ class _StudentHomeState extends State<StudentHome> {
                 value: consent,
                 onChanged: (val) {
                   HapticFeedback.lightImpact();
-                  state.toggleBiometricConsent(student.id, val);
+                  save(context, state.toggleBiometricConsent(student.id, val));
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
@@ -634,7 +619,8 @@ class _StudentHomeState extends State<StudentHome> {
               : 'Vous êtes à jour',
           trailing: unreadCount > 0
               ? TextButton(
-                  onPressed: () => state.markAllNotificationsRead(student.id),
+                  onPressed: () =>
+                      save(context, state.markAllNotificationsRead(student.id)),
                   child: const Text('Tout marquer lu'),
                 )
               : null,
@@ -652,13 +638,13 @@ class _StudentHomeState extends State<StudentHome> {
     );
   }
 
-  Reclamation? _reclamationOf(MockAppState state, AppNotification n) => state
+  Reclamation? _reclamationOf(AppState state, AppNotification n) => state
       .reclamationsForStudent(n.userId)
       .where((r) => r.id == n.entityId)
       .firstOrNull;
 
   /// Séance liée : « absence » → id de séance, « decision » → id de réclamation.
-  Seance? _seanceOf(MockAppState state, AppNotification n) {
+  Seance? _seanceOf(AppState state, AppNotification n) {
     final seanceId = switch (n.type) {
       'absence' => n.entityId,
       'decision' => _reclamationOf(state, n)?.seanceId,
@@ -667,7 +653,7 @@ class _StudentHomeState extends State<StudentHome> {
     return seanceId == null ? null : state.seanceById(seanceId);
   }
 
-  Widget _notificationTile(MockAppState state, AppNotification n) {
+  Widget _notificationTile(AppState state, AppNotification n) {
     final soft = cInkSoft(context);
     final unread = !n.read;
     final seance = _seanceOf(state, n);
@@ -677,7 +663,7 @@ class _StudentHomeState extends State<StudentHome> {
       padding: const EdgeInsets.all(14),
       onTap: unread || seance != null
           ? () {
-              state.markNotificationRead(n.id);
+              save(context, state.markNotificationRead(n.id));
               if (seance != null) _openSeance(seance);
             }
           : null,
