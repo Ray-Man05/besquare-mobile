@@ -30,6 +30,8 @@ const authApi = `https://identitytoolkit.googleapis.com/v1/projects/${project}`;
 
 const L3_INFO = 'L3 Informatique';
 const L3_MATH = 'L3 Mathématiques';
+// Identifiant de chaque classe : users.classeId le désigne (base des règles Firestore).
+const CLASS_ID = { [L3_INFO]: 'cl1', [L3_MATH]: 'cl2' };
 
 function at(daysAgo, hours, minutes = 0) {
   const d = new Date();
@@ -39,10 +41,13 @@ function at(daysAgo, hours, minutes = 0) {
 }
 
 const staff = (id, role, prenom, nom, email, matricule) =>
-  ({ id, nom, prenom, email, role, groupe: null, matricule, biometricConsent: false });
+  ({ id, nom, prenom, email, role, groupe: null, classeId: null, matricule, biometricConsent: false });
 
 const student = (id, prenom, nom, email, groupe, matricule, biometricConsent) =>
-  ({ id, nom, prenom, email, role: 'etudiant', groupe, matricule, biometricConsent });
+  ({
+    id, nom, prenom, email, role: 'etudiant',
+    groupe, classeId: CLASS_ID[groupe], matricule, biometricConsent,
+  });
 
 const users = [
   staff('a1', 'admin', 'Admin', 'Scolarité', 'admin@example.ma', 'ADM-001'),
@@ -60,13 +65,13 @@ const users = [
 
 const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
 
-// L'effectif suit User.groupe, comme dans l'app.
+// L'effectif suit User.classeId, comme dans l'app.
 const classe = (id, nom, code, profIds) => ({
   id,
   nom,
   code,
   profIds,
-  studentIds: users.filter((u) => u.groupe === nom).map((u) => u.id),
+  studentIds: users.filter((u) => u.classeId === id).map((u) => u.id),
   createdAt: monthStart,
 });
 
