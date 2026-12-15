@@ -1,0 +1,20 @@
+# Local runtime data
+data/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+
+# Demo identity registry (written at runtime, contains display names)
+demo/registry.json
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.env
