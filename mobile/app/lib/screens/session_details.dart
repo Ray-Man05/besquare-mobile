@@ -10,6 +10,10 @@ import '../models/presence.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
 import '../models/user.dart';
+import '../services/ai_service_client.dart';
+import '../services/ai_service_config.dart';
+import '../services/ai_service_models.dart';
+import '../services/camera_capture_service.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
@@ -25,6 +29,9 @@ const _pluriels = {
   'excuse': 'Excusés',
 };
 const _h20 = EdgeInsets.symmetric(horizontal: 20);
+
+/// Phase du flux de scan facial dans le bottom sheet.
+enum _ScanPhase { capture, scanning, results }
 
 class SessionDetails extends StatefulWidget {
   final Seance seance;
@@ -697,38 +704,60 @@ class _SessionDetailsState extends State<SessionDetails> {
     );
   }
 
-  // Simulation Bottom Sheet — Scan Facial IA
+  // Bottom Sheet — Scan Facial IA (appel réel au service Python)
   void _showFaceScanSheet(AppState state, Seance seance, List<User> students) {
     // Étudiants ayant consenti à la biométrie (Loi 09-08)
     final optedInStudents = students.where((s) => s.biometricConsent).toList();
 
-    // Map des scores simulés par étudiant
-    final Map<String, double> simulatedScores = {
-      for (int i = 0; i < optedInStudents.length; i++)
-        optedInStudents[i].id: 0.90 + (i % 9) * 0.01,
-    };
+    if (optedInStudents.isEmpty) {
+      showModalBottomSheet<void>(
+        context: context,
+        builder: (ctx) => SheetHeader(
+          title: 'Scan Facial (IA)',
+          subtitle: 'Aucun étudiant avec consentement biométrique',
+          onClose: () => Navigator.pop(ctx),
+        ),
+      );
+      return;
+    }
 
+    final config = AiServiceConfig.lan(state.aiServerHost);
+    final client = AiServiceClient(
+      baseUrl: config.baseUrl,
+      apiKey: config.apiKey,
+    );
+    final captureService = CameraCaptureService();
+
+    // --- État du flux de scan (persiste à travers setSheetState) ---
+    var phase = _ScanPhase.capture;
+    List<Uint8List> capturedFrames = [];
+    ScanResponse? scanResult;
     final Map<String, bool> selected = {
-      for (final s in optedInStudents) s.id: true,
+      for (final s in optedInStudents) s.id: false,
     };
+    bool isLoading = false;
+    String? error;
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final count = selected.values.where((v) => v).length;
+          final countSelected =
+              selected.values.where((v) => v).length;
+          final rejections = scanResult?.framesRejected ?? [];
+
           return DraggableScrollableSheet(
-            initialChildSize: 0.75,
+            initialChildSize: 0.85,
             minChildSize: 0.5,
-            maxChildSize: 0.92,
+            maxChildSize: 0.95,
             expand: false,
             builder: (ctx, scrollCtrl) => Column(
               children: [
                 SheetHeader(
-                  title: 'Scan Facial (IA) — Simulation',
+                  title: 'Scan Facial (IA)',
                   subtitle:
-                      '${optedInStudents.length} étudiant(s) avec consentement biométrique',
+                      '${optedInStudents.length} étudiant(s) avec consentement',
                   onClose: () => Navigator.pop(ctx),
                 ),
                 const Padding(
@@ -741,64 +770,245 @@ class _SessionDetailsState extends State<SessionDetails> {
                 ),
                 const SizedBox(height: 8),
                 Expanded(
-                  child: optedInStudents.isEmpty
-                      ? ListView(
-                          controller: scrollCtrl,
-                          children: const [
-                            EmptyStateWidget(
-                              title: 'Aucun consentement',
-                              description: 'Aucun étudiant n\'a consenti à la biométrie dans cette classe.',
-                            ),
-                          ],
-                        )
-                      : ListView.builder(
-                          controller: scrollCtrl,
-                          itemCount: optedInStudents.length,
-                          itemBuilder: (context, i) {
-                            final s = optedInStudents[i];
-                            final score = simulatedScores[s.id] ?? 0.95;
-                            return _checkRow(
-                              s,
-                              selected[s.id] ?? false,
-                              'Empreinte 128-D',
-                              score,
-                              (v) => setSheetState(
-                                () => selected[s.id] = v ?? false,
+                  child: ListView(
+                    controller: scrollCtrl,
+                    children: [
+                      // Phase 1 : Capture des frames
+                      if (phase == _ScanPhase.capture) ...[
+                        const SizedBox(height: 16),
+                        Center(
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.camera,
+                                size: 64,
+                                color: cPrimary(context),
                               ),
-                            );
-                          },
+                              const SizedBox(height: 12),
+                              const Text(
+                                'Capturer des frames de la classe',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Prenez 1 à 8 photos de la classe pour '
+                                'détecter les visages.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton.icon(
+                                  onPressed: isLoading
+                                      ? null
+                                      : () async {
+                                          setSheetState(() {
+                                            phase = _ScanPhase.scanning;
+                                            isLoading = true;
+                                            error = null;
+                                          });
+                                          try {
+                                            capturedFrames =
+                                                await captureService
+                                                    .captureMultiple(
+                                              count: 8,
+                                            );
+                                            if (capturedFrames.isEmpty) {
+                                              setSheetState(() {
+                                                phase = _ScanPhase.capture;
+                                                isLoading = false;
+                                                error =
+                                                    'Aucune frame capturée.';
+                                              });
+                                              return;
+                                            }
+                                            final roster = optedInStudents
+                                                .map((s) => s.id)
+                                                .toList();
+                                            scanResult = await client.scan(
+                                              sessionId: seance.id,
+                                              classId: seance.classeId,
+                                              studentIds: roster,
+                                              frames: capturedFrames,
+                                            );
+                                            // Pré-sélectionner les propositions acceptées
+                                            final proposals = scanResult?.proposals ?? [];
+                                            for (final p in proposals) {
+                                              selected[p.studentId] =
+                                                  p.accepted;
+                                            }
+                                            setSheetState(() {
+                                              phase = _ScanPhase.results;
+                                              isLoading = false;
+                                            });
+                                          } catch (e) {
+                                            setSheetState(() {
+                                              phase = _ScanPhase.capture;
+                                              isLoading = false;
+                                              error = e.toString();
+                                            });
+                                          }
+                                        },
+                                  icon: const Icon(Icons.camera_alt),
+                                  label: const Text('Capturer les frames'),
+                                ),
+                              ),
+                              if (error != null) ...[
+                                const SizedBox(height: 12),
+                                Text(
+                                  error!,
+                                  style: const TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 13,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
+                      ]
+                      // Phase 2 : Scan en cours
+                      else if (phase == _ScanPhase.scanning) ...[
+                        const SizedBox(height: 40),
+                        const Center(
+                          child: Column(
+                            children: [
+                              CircularProgressIndicator(),
+                              SizedBox(height: 16),
+                              Text(
+                                'Analyse des visages en cours...',
+                                style: TextStyle(fontSize: 16),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ]
+                      // Phase 3 : Résultats pour validation
+                      else if (phase == _ScanPhase.results) ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          '${scanResult?.proposals.length ?? 0} proposition(s) de reconnaissance',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        const Padding(
+                          padding: _h20,
+                          child: Text(
+                            'Cochez les étudiants à marquer présents. '
+                            'Seule la validation enseignante écrit en base.',
+                            style: TextStyle(fontSize: 13, color: Colors.grey),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ...optedInStudents.map((s) {
+                          final proposalById = { for (final p in scanResult?.proposals ?? []) p.studentId: p };
+                          final proposal = proposalById[s.id] ?? Proposal(
+                            studentId: s.id,
+                            bestDistance: 0,
+                            bestScore: 0,
+                            hits: 0,
+                            framesProcessed: 0,
+                            margin: 0,
+                            accepted: false,
+                          );
+                          final isDetected = proposal.hits > 0;
+                          return _checkRow(
+                            s,
+                            selected[s.id] ?? false,
+                            isDetected
+                                ? 'Détecté (${(proposal.bestScore * 100).round()}%)'
+                                : 'Non détecté',
+                            isDetected ? proposal.bestScore : 0.0,
+                            (v) => setSheetState(
+                              () => selected[s.id] = v ?? false,
+                            ),
+                          );
+                        }),
+                        if (rejections.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Padding(
+                            padding: _h20,
+                            child: Text(
+                              'Frames rejetées : '
+                                  '${rejections.map((r) => r.reason).join(', ')}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.orange,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
                 ),
                 _sheetButton(
-                  'Valider $count visage(s)',
-                  count == 0
-                      ? null
-                      : () {
-                          final Map<String, double> validated = {};
-                          selected.forEach((id, isSel) {
-                            if (isSel) {
-                              validated[id] = simulatedScores[id] ?? 0.95;
-                            }
-                          });
-                          HapticFeedback.lightImpact();
-                          save(
-                            context,
-                            state.applyBatchPresences(
-                              seanceId: seance.id,
-                              validatedStudentScores: validated,
-                              methode: 'face',
-                              modelVersion: 'face_recognition-v1',
-                            ),
-                          );
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${validated.length} étudiant(s) marqués présents via Scan Facial (IA).',
+                  phase == _ScanPhase.capture
+                      ? 'Fermer'
+                      : 'Valider $countSelected étudiant(s)',
+                  phase == _ScanPhase.results && countSelected > 0
+                      ? () async {
+                          setSheetState(() => isLoading = true);
+                          try {
+                            final validated = <String, double>{};
+                            selected.forEach((id, isSel) {
+                              if (isSel) {
+                                final proposalById = { for (final p in scanResult?.proposals ?? []) p.studentId: p };
+                                final proposal = proposalById[id] ?? Proposal(
+                                  studentId: id,
+                                  bestDistance: 0,
+                                  bestScore: 0.95,
+                                  hits: 1,
+                                  framesProcessed: 1,
+                                  margin: 1,
+                                  accepted: true,
+                                );
+                                validated[id] = proposal.bestScore;
+                              }
+                            });
+                            HapticFeedback.lightImpact();
+                            await save(
+                              context,
+                              state.applyBatchPresences(
+                                seanceId: seance.id,
+                                validatedStudentScores: validated,
+                                methode: 'face',
+                                modelVersion: 'face_recognition-v1',
                               ),
-                            ),
-                          );
-                        },
+                            );
+                            if (!mounted) return;
+                            Navigator.pop(ctx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  '${validated.length} étudiant(s) marqués présents via Scan Facial (IA).',
+                                ),
+                              ),
+                            );
+                          } catch (e) {
+                            setSheetState(() => isLoading = false);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  'Erreur lors de l\'enregistrement : $e',
+                                ),
+                                backgroundColor: Colors.red,
+                              ),
+                            );
+                          }
+                        }
+                      : null,
                 ),
               ],
             ),

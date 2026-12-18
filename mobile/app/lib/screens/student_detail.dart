@@ -7,6 +7,10 @@ import 'package:provider/provider.dart';
 import '../state/app_state.dart';
 import '../models/presence.dart';
 import '../models/user.dart';
+import '../services/ai_service_client.dart';
+import '../services/ai_service_config.dart';
+import '../services/ai_service_models.dart';
+import '../services/camera_capture_service.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/app_icons.dart';
 import '../widgets/empty_state.dart';
@@ -113,6 +117,13 @@ class StudentDetail extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 24),
+          const SectionHeader(
+            title: 'Reconnaissance faciale',
+            subtitle: 'Inscription du visage pour le pointage par IA.',
+          ),
+          const SizedBox(height: 12),
+          _FaceEnrollmentCard(student: student),
           const SizedBox(height: 24),
           const SectionHeader(title: 'Statistiques de présence'),
           const SizedBox(height: 12),
@@ -285,6 +296,255 @@ class StudentDetail extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           StatusBadge(statut: p.statut, isCompact: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// Carte d'inscription biométrique : statut + capture de 2–5 photos → /face/enroll.
+/// Les empreintes restent dans la base du service IA (jamais dans Firestore).
+class _FaceEnrollmentCard extends StatefulWidget {
+  final User student;
+
+  const _FaceEnrollmentCard({required this.student});
+
+  @override
+  State<_FaceEnrollmentCard> createState() => _FaceEnrollmentCardState();
+}
+
+class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
+  FaceStatusResponse? _status;
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshStatus());
+  }
+
+  AiServiceClient _client(AppState state) {
+    final config = AiServiceConfig.lan(state.aiServerHost);
+    return AiServiceClient(baseUrl: config.baseUrl, apiKey: config.apiKey);
+  }
+
+  Future<void> _refreshStatus() async {
+    final state = context.read<AppState>();
+    final client = _client(state);
+    try {
+      final status = await client.faceStatus(widget.student.id);
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _loading = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.toString();
+      });
+    } finally {
+      client.dispose();
+    }
+  }
+
+  Future<void> _enroll() async {
+    if (!widget.student.biometricConsent) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final state = context.read<AppState>();
+    final client = _client(state);
+    try {
+      final images = await CameraCaptureService().captureMultiple(count: 3);
+      if (!mounted) return;
+      if (images.length < 2) {
+        setState(() {
+          _busy = false;
+          _error = 'Prenez au moins 2 photos pour inscrire le visage.';
+        });
+        return;
+      }
+      final result = await client.enroll(
+        studentId: widget.student.id,
+        consentVersion: 'v1',
+        images: images,
+      );
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final reasons = result.items
+          .where((i) => !i.ok)
+          .expand((i) => i.reasons)
+          .toSet()
+          .join(', ');
+      final msg = result.accepted > 0
+          ? '${result.accepted} photo(s) acceptée(s)'
+              '${result.rejected > 0 ? ', ${result.rejected} rejetée(s)'
+                  '${reasons.isEmpty ? '' : ' ($reasons)'}' : ''}.'
+          : 'Aucune photo utilisable'
+              '${reasons.isEmpty ? '' : ' ($reasons)'}.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      await _refreshStatus();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.toString();
+      });
+    } finally {
+      client.dispose();
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Supprimer les données faciales ?'),
+        content: const Text(
+          'Les empreintes faciales de cet étudiant seront supprimées du '
+          'service IA. Il ne pourra plus être reconnu par le scan facial.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final state = context.read<AppState>();
+    final client = _client(state);
+    try {
+      await client.deleteFace(widget.student.id);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Données faciales supprimées.')),
+      );
+      await _refreshStatus();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.toString();
+      });
+    } finally {
+      client.dispose();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.student.biometricConsent && !_busy;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_loading)
+            const Center(
+              child: Padding(
+                padding: EdgeInsets.all(8),
+                child: CircularProgressIndicator(),
+              ),
+            )
+          else ...[
+            Row(
+              children: [
+                Icon(
+                  AppIcons.userFocus,
+                  size: 20,
+                  color: _status?.enrolled == true
+                      ? cSuccess(context)
+                      : cInkSoft(context),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _status?.enrolled == true
+                        ? 'Visage inscrit (${_status!.templateCount} empreinte(s))'
+                        : 'Aucune empreinte faciale',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w400,
+                      color: cInk(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (_status?.updatedAt != null) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Mis à jour le ${fmtDateTime(_status!.updatedAt!.toLocal())}',
+                style: TextStyle(
+                  fontFamily: kMonoFont,
+                  fontSize: 11,
+                  color: cInkSoft(context),
+                ),
+              ),
+            ],
+            if (!widget.student.biometricConsent) ...[
+              const SizedBox(height: 8),
+              Text(
+                'L\'étudiant n\'a pas consenti à la biométrie ; '
+                'l\'inscription est désactivée.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: cInkSoft(context),
+                ),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: TextStyle(fontSize: 13, color: cDanger(context)),
+              ),
+            ],
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (widget.student.biometricConsent)
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: enabled ? _enroll : null,
+                      icon: const Icon(Icons.camera_alt, size: 18),
+                      label: Text(
+                        _status?.enrolled == true
+                            ? 'Réinscrire le visage'
+                            : 'Inscrire le visage',
+                      ),
+                    ),
+                  ),
+                if (_status?.enrolled == true) ...[
+                  if (widget.student.biometricConsent)
+                    const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: enabled ? _delete : null,
+                      icon: const Icon(AppIcons.trash, size: 18),
+                      label: const Text('Supprimer'),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         ],
       ),
     );

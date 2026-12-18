@@ -34,8 +34,63 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (_) => state.toggleDarkMode(),
             ),
           ),
+          const SizedBox(height: 24),
+          const SectionHeader(
+            title: 'Service IA',
+            subtitle: 'Adresse de l\'ordinateur qui exécute le service de reconnaissance faciale.',
+          ),
+          const SizedBox(height: 12),
+          AppCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: ListTile(
+              leading: const Icon(Icons.memory),
+              title: const Text('Serveur IA'),
+              subtitle: Text('http://${state.aiServerHost}:8000'),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _editAiServerHost(context, state),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Pour un émulateur Android, utilisez 10.0.2.2. Pour un téléphone '
+            'physique, utilisez l\'adresse IP Wi-Fi de l\'ordinateur '
+            '(même réseau que le téléphone).',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _editAiServerHost(BuildContext context, AppState state) async {
+    final controller = TextEditingController(text: state.aiServerHost);
+    final host = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Serveur IA'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.url,
+          decoration: const InputDecoration(
+            labelText: 'Adresse IP ou hôte',
+            hintText: '192.168.1.42',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Annuler'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('Enregistrer'),
+          ),
+        ],
+      ),
+    );
+    if (host != null && host.trim().isNotEmpty) {
+      state.setAiServerHost(host);
+    }
   }
 }

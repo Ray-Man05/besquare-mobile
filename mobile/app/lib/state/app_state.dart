@@ -118,6 +118,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Hôte du service IA (préférence en mémoire, modifiable dans Paramètres).
+  String _aiServerHost = '192.168.110.249';
+  String get aiServerHost => _aiServerHost;
+
+  void setAiServerHost(String host) {
+    final cleaned = host.trim();
+    if (cleaned.isEmpty || cleaned == _aiServerHost) return;
+    _aiServerHost = cleaned;
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------------------
   // Session
   // ---------------------------------------------------------------------------

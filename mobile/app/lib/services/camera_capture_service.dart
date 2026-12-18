@@ -1,0 +1,107 @@
+// Service de capture d'images pour le service IA BeSquare.
+//
+// Utilise image_picker pour prendre des photos depuis l'appareil photo
+// de l'appareil. Les images sont retournées sous forme d'octets (Uint8List)
+// pretes a etre envoyees au service IA via AiServiceClient.
+//
+// Deux cas d'usage :
+// - Inscription : 1 a 5 photos d'un etudiant (POST /face/enroll)
+// - Scan de classe : 1 a 8 frames d'une seance (POST /face/scan)
+
+import 'dart:typed_data';
+
+import 'package:image_picker/image_picker.dart';
+
+/// Erreur levee par le service de capture.
+class CameraCaptureException implements Exception {
+  final String message;
+  const CameraCaptureException(this.message);
+
+  @override
+  String toString() => 'CameraCaptureException: $message';
+}
+
+/// Service de capture d'images depuis l'appareil photo.
+class CameraCaptureService {
+  final ImagePicker _picker = ImagePicker();
+
+  /// Prend une seule photo depuis l'appareil photo.
+  ///
+  /// Retourne les octets de l'image JPEG, ou null si l'utilisateur annule.
+  Future<Uint8List?> captureImage({
+    int imageQuality = 85,
+    double maxWidth = 1600,
+    double maxHeight = 1600,
+  }) async {
+    try {
+      final XFile? photo = await _picker.pickImage(
+        source: ImageSource.camera,
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+      if (photo == null) return null;
+      return await photo.readAsBytes();
+    } catch (e) {
+      throw CameraCaptureException(
+        'Echec de la capture d\'image : $e',
+      );
+    }
+  }
+
+  /// Prend plusieurs photos en sequence depuis l'appareil photo.
+  ///
+  /// [count] est le nombre de photos a prendre (entre 1 et 8).
+  /// Retourne la liste des octets de chaque image.
+  ///
+  /// Si l'utilisateur annule avant d'avoir pris toutes les photos, retourne
+  /// les photos deja capturees (peut etre vide).
+  Future<List<Uint8List>> captureMultiple({
+    required int count,
+    int imageQuality = 85,
+    double maxWidth = 1600,
+    double maxHeight = 1600,
+  }) async {
+    if (count < 1 || count > 8) {
+      throw ArgumentError('count doit etre compris entre 1 et 8.');
+    }
+
+    final List<Uint8List> images = [];
+    for (var i = 0; i < count; i++) {
+      final bytes = await captureImage(
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+      if (bytes == null) {
+        // L'utilisateur a annule : on s'arrete avec ce qu'on a.
+        break;
+      }
+      images.add(bytes);
+    }
+    return images;
+  }
+
+  /// Prend une photo depuis la galerie (fallback si l'appareil photo est
+  /// indisponible).
+  Future<Uint8List?> pickFromGallery({
+    int imageQuality = 85,
+    double maxWidth = 1600,
+    double maxHeight = 1600,
+  }) async {
+    try {
+      final XFile? photo = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: imageQuality,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+      if (photo == null) return null;
+      return await photo.readAsBytes();
+    } catch (e) {
+      throw CameraCaptureException(
+        'Echec de la selection depuis la galerie : $e',
+      );
+    }
+  }
+}

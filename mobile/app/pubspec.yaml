@@ -13,6 +13,9 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   provider: ^6.1.5+1
+  http: ^1.3.0
+  # Capture d'image / caméra pour l'inscription et le scan facial.
+  image_picker: ^1.1.2
   # Firebase: Authentication (email/password) and Cloud Firestore.
   firebase_core: ^5.2.0
   firebase_auth: ^7.1.0
