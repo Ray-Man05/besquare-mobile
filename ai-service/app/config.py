@@ -48,6 +48,11 @@ class Settings:
     frame_brightness_max: float = 0.98
     min_frame_side: int = 64
 
+    # Video scan.
+    max_video_bytes: int = 50 * 1024 * 1024
+    max_video_duration_sec: float = 30.0
+    video_sample_max: int = 8
+
     # Runtime.
     db_path: Path = field(default_factory=_default_db_path)
     api_key: str | None = None
@@ -90,6 +95,11 @@ class Settings:
                 "AI_FRAME_BRIGHTNESS_MAX", cls.frame_brightness_max
             ),
             min_frame_side=_env_int("AI_MIN_FRAME_SIDE", cls.min_frame_side),
+            max_video_bytes=_env_int("AI_MAX_VIDEO_BYTES", cls.max_video_bytes),
+            max_video_duration_sec=_env_float(
+                "AI_MAX_VIDEO_DURATION_SEC", cls.max_video_duration_sec
+            ),
+            video_sample_max=_env_int("AI_FRAME_SAMPLE_MAX", cls.video_sample_max),
             db_path=Path(os.getenv("AI_DB_PATH", str(_default_db_path()))),
             api_key=os.getenv("AI_API_KEY") or None,
             cors_origins=cors_origins or ("*",),

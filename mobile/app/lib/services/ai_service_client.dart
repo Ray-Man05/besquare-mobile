@@ -230,6 +230,37 @@ class AiServiceClient {
     );
   }
 
+  /// Scanne une vidéo de classe (POST /face/scan-video).
+  ///
+  /// Le service IA extrait jusqu'à 8 cadres de la vidéo puis détecte/matche.
+  Future<ScanResponse> scanVideo({
+    required String sessionId,
+    required String classId,
+    required List<String> studentIds,
+    required Uint8List videoBytes,
+    String fileName = 'classroom.mp4',
+  }) {
+    if (videoBytes.isEmpty) {
+      throw ArgumentError('videoBytes ne peut pas être vide.');
+    }
+    if (studentIds.isEmpty) {
+      throw ArgumentError('studentIds ne peut pas être vide.');
+    }
+    return _multipartPost(
+      path: '/face/scan-video',
+      fields: {
+        'sessionId': sessionId,
+        'classId': classId,
+        'studentIds': jsonEncode(studentIds),
+      },
+      fieldName: 'video',
+      files: [videoBytes],
+      fileNames: [fileName],
+      timeout: scanTimeout,
+      parser: (map) => ScanResponse.fromMap(map),
+    );
+  }
+
   /// Lit le statut d'inscription d'un étudiant (GET /face/{studentId}).
   Future<FaceStatusResponse> faceStatus(String studentId) async {
     final response = await _guard(
@@ -297,7 +328,7 @@ class AiServiceClient {
 
     final response = await _guard(
       () async {
-        final streamedResponse = await request.send();
+        final streamedResponse = await _httpClient.send(request);
         return http.Response.fromStream(streamedResponse);
       },
       timeout: timeout ?? requestTimeout,

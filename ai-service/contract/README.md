@@ -28,6 +28,7 @@ the generated schema (`/openapi.json`) with this file in a test.
 | GET | `/health` | readiness + model version |
 | POST | `/face/enroll` | 1–5 photos → embeddings |
 | POST | `/face/scan` | 1–8 frames + roster → detections + proposals |
+| POST | `/face/scan-video` | 1 video → up to 8 sampled frames → detections + proposals |
 | GET | `/face/{studentId}` | enrollment metadata |
 | DELETE | `/face/{studentId}` | erase templates |
 
@@ -55,10 +56,16 @@ curl -X POST http://localhost:8000/face/scan \
   -F 'studentIds=["u_demo"]' \
   -F "frames=@frame.jpg" \
   -F "frames=@frame.jpg"
+
+curl -X POST http://localhost:8000/face/scan-video \
+  -F "sessionId=s_demo" \
+  -F "classId=cl_demo" \
+  -F 'studentIds=["u_demo"]' \
+  -F "video=@classroom.mp4"
 ```
 
-Replace `photo.jpg` / `frame.jpg` with any consented JPEG or PNG. For a quick
-manual check in this repository, `../face_test/known_faces/the-dictator.png`
-works when running from `ai-service/`.
+Replace `photo.jpg` / `frame.jpg` / `classroom.mp4` with any consented JPEG, PNG, or
+short video. For a quick manual check in this repository,
+`../face_test/known_faces/the-dictator.png` works when running from `ai-service/`.
 
 If `AI_API_KEY` is set, add `-H "X-API-Key: ..."` to every request.

@@ -5,6 +5,7 @@ import time
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, File, Form, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
@@ -22,11 +23,13 @@ from app.face.matching import aggregate_proposals
 from app.face.pipeline import build_detections, build_enrollments
 from app.face.uploads import (
     check_image_bytes,
+    check_video_bytes,
     parse_student_ids,
     validate_enroll_count,
     validate_frame_count,
     validate_student_id,
 )
+from app.face.video import sample_video_frames
 from app.mappers import (
     detection_to_model,
     enroll_item_to_model,
@@ -260,6 +263,60 @@ def create_app(
             outcome.detections, outcome.frames_processed, settings
         )
 
+        return ScanResponse(
+            request_id=request.state.request_id,
+            model_version=settings.model_version,
+            frames_received=len(payloads),
+            frames_processed=outcome.frames_processed,
+            frames_rejected=[
+                rejection_to_model(rejection) for rejection in outcome.rejections
+            ],
+            detections=[
+                detection_to_model(detection) for detection in outcome.detections
+            ],
+            proposals=[proposal_to_model(proposal) for proposal in proposals],
+        )
+
+    @app.post(
+        "/face/scan-video",
+        tags=["face"],
+        operation_id="scanClassroomVideo",
+        response_model=ScanResponse,
+        response_model_exclude_none=True,
+        responses={
+            400: {"model": ErrorResponse},
+            401: {"model": ErrorResponse},
+            413: {"model": ErrorResponse},
+            422: {"model": ErrorResponse},
+        },
+    )
+    async def scan_classroom_video(
+        request: Request,
+        session_id: Annotated[
+            str, Form(alias="sessionId", min_length=1, max_length=128)
+        ],
+        class_id: Annotated[str, Form(alias="classId", min_length=1, max_length=128)],
+        student_ids: Annotated[str, Form(alias="studentIds", min_length=2)],
+        video: Annotated[UploadFile, File()],
+        _: Annotated[None, Depends(require_api_key)],
+    ) -> ScanResponse:
+        state = request.app.state
+        roster = parse_student_ids(student_ids, settings.max_roster)
+        data = await video.read(settings.max_video_bytes + 1)
+        check_video_bytes(data, settings.max_video_bytes)
+        payloads = await run_in_threadpool(
+            sample_video_frames,
+            data,
+            max_frames=settings.video_sample_max,
+            max_duration_sec=settings.max_video_duration_sec,
+        )
+        templates = state.store.get_templates(roster)
+        outcome = await run_in_threadpool(
+            build_detections, payloads, templates, state.engine, settings
+        )
+        proposals = aggregate_proposals(
+            outcome.detections, outcome.frames_processed, settings
+        )
         return ScanResponse(
             request_id=request.state.request_id,
             model_version=settings.model_version,

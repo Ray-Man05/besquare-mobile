@@ -189,8 +189,14 @@ Run face detection/embedding entirely on the device using a Flutter plugin (e.g.
 - AI service remains demo-grade (optional `X-API-Key`, no Firebase token verification, cleartext HTTP allowed globally).
 - `RECORD_AUDIO` permission is present in the manifest though voice is not implemented yet.
 
+### Video scan (implemented)
+
+- `POST /face/scan-video` samples up to 8 frames from a short classroom video (≤ 50 MB, ≤ 30 s) and reuses the existing detection/matching pipeline. Raw video is decoded transiently and never stored.
+- Flutter: **Enregistrer une vidéo** is the primary scan action; **Capturer des frames (photos)** remains as fallback.
+- Details and alternatives: `docs/VIDEO_SCAN_DESIGN.md`.
+
 ### Follow-ups to discuss
 
 - **Different networks**: phone and AI service not on the same LAN (tunnel/reverse proxy, VPN/Tailscale, or cloud deployment).
-- **Video instead of photos**: capture a short video and sample frames (on-device or server-side) rather than 8 separate camera captures.
+- **Video instead of photos** — implemented (Option A). On-device embeddings remain a future privacy-hardening option.
 

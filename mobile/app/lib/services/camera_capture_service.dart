@@ -8,6 +8,7 @@
 // - Inscription : 1 a 5 photos d'un etudiant (POST /face/enroll)
 // - Scan de classe : 1 a 8 frames d'une seance (POST /face/scan)
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
@@ -23,7 +24,12 @@ class CameraCaptureException implements Exception {
 
 /// Service de capture d'images depuis l'appareil photo.
 class CameraCaptureService {
-  final ImagePicker _picker = ImagePicker();
+  /// Limite par défaut d'une vidéo (alignée sur AI_MAX_VIDEO_BYTES côté service).
+  static const int defaultMaxVideoBytes = 50 * 1024 * 1024;
+
+  final ImagePicker _picker;
+
+  CameraCaptureService({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
   /// Prend une seule photo depuis l'appareil photo.
   ///
@@ -102,6 +108,52 @@ class CameraCaptureService {
       throw CameraCaptureException(
         'Echec de la selection depuis la galerie : $e',
       );
+    }
+  }
+
+  /// Enregistre une vidéo depuis l'appareil photo.
+  ///
+  /// Retourne les octets de la vidéo, ou null si l'utilisateur annule.
+  /// La vidéo temporaire créée par image_picker est supprimée dans tous les
+  /// cas (annulation, taille dépassée, succès) pour ne jamais laisser de
+  /// vidéo brute dans le cache de l'application.
+  Future<Uint8List?> captureVideo({
+    int? maxDurationSeconds,
+    int maxVideoBytes = defaultMaxVideoBytes,
+  }) async {
+    XFile? video;
+    try {
+      video = await _picker.pickVideo(
+        source: ImageSource.camera,
+        maxDuration: maxDurationSeconds == null
+            ? null
+            : Duration(seconds: maxDurationSeconds),
+      );
+      if (video == null) return null;
+      final file = File(video.path);
+      final length = await file.length();
+      if (length > maxVideoBytes) {
+        final maxMb = (maxVideoBytes / (1024 * 1024)).round();
+        throw CameraCaptureException(
+          'La vidéo est trop volumineuse (max $maxMb Mo).',
+        );
+      }
+      return await file.readAsBytes();
+    } on CameraCaptureException {
+      rethrow;
+    } catch (e) {
+      throw CameraCaptureException(
+        'Echec de l\'enregistrement vidéo : $e',
+      );
+    } finally {
+      if (video != null) {
+        try {
+          final file = File(video.path);
+          if (await file.exists()) await file.delete();
+        } catch (_) {
+          // Le nettoyage du cache ne doit pas masquer le résultat.
+        }
+      }
     }
   }
 }

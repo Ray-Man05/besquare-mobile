@@ -79,7 +79,7 @@ def test_contract_schemas_have_matching_required_fields(
         assert actual == expected, f"{name} required fields differ: {actual ^ expected}"
 
 
-@pytest.mark.parametrize("path", ["/face/enroll", "/face/scan"])
+@pytest.mark.parametrize("path", ["/face/enroll", "/face/scan", "/face/scan-video"])
 def test_multipart_body_fields_match_contract(
     generated: dict, contract: dict, path: str
 ) -> None:
@@ -112,7 +112,7 @@ def test_wire_field_names_are_camel_case(generated: dict) -> None:
 
 
 def test_enroll_and_scan_accept_multipart(generated: dict) -> None:
-    for path in ("/face/enroll", "/face/scan"):
+    for path in ("/face/enroll", "/face/scan", "/face/scan-video"):
         content = generated["paths"][path]["post"]["requestBody"]["content"]
         assert "multipart/form-data" in content
 

@@ -271,5 +271,65 @@ void main() {
         ),
       );
     });
+
+    test('scanVideo sends multipart fields and video file', () async {
+      final client = AiServiceClient(
+        baseUrl: 'http://192.168.110.249:8000',
+        httpClient: _MockClient((request) async {
+          expect(request.url.path, '/face/scan-video');
+          final multipart = request as http.MultipartRequest;
+          expect(multipart.fields['sessionId'], 's1');
+          expect(multipart.fields['classId'], 'cl1');
+          expect(multipart.fields['studentIds'], '["e1","e2"]');
+          expect(multipart.files.length, 1);
+          expect(multipart.files.single.field, 'video');
+          expect(multipart.files.single.filename, 'classroom.mp4');
+          return http.Response(
+            jsonEncode({
+              'requestId': 'req-video',
+              'modelVersion': 'face_recognition-v1',
+              'framesReceived': 8,
+              'framesProcessed': 8,
+              'framesRejected': [],
+              'detections': [],
+              'proposals': [],
+            }),
+            200,
+          );
+        }),
+      );
+
+      final result = await client.scanVideo(
+        sessionId: 's1',
+        classId: 'cl1',
+        studentIds: ['e1', 'e2'],
+        videoBytes: Uint8List.fromList([1, 2, 3]),
+      );
+
+      expect(result.requestId, 'req-video');
+      expect(result.framesReceived, 8);
+    });
+
+    test('scanVideo rejects empty video and empty roster', () {
+      final client = AiServiceClient(baseUrl: 'http://192.168.110.249:8000');
+      expect(
+        () => client.scanVideo(
+          sessionId: 's1',
+          classId: 'cl1',
+          studentIds: ['e1'],
+          videoBytes: Uint8List(0),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => client.scanVideo(
+          sessionId: 's1',
+          classId: 'cl1',
+          studentIds: [],
+          videoBytes: Uint8List.fromList([1]),
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 }
