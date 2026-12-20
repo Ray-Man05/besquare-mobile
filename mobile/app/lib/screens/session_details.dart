@@ -19,6 +19,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/ui.dart';
 import 'complaint_dialog.dart';
+import 'voice_roll_call_sheet.dart';
 import '../widgets/app_icons.dart';
 
 const _statuts = ['present', 'absent', 'retard', 'excuse'];
@@ -108,7 +109,11 @@ class _SessionDetailsState extends State<SessionDetails> {
                       icon: AppIcons.microphone,
                       label: 'Appel Vocal (STT)',
                       onPressed: () =>
-                          _showVoiceRollCallSheet(state, seance, students),
+                          showVoiceRollCallSheet(
+                            context,
+                            seance: seance,
+                            students: students,
+                          ),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1096,102 +1101,6 @@ class _SessionDetailsState extends State<SessionDetails> {
                           }
                         }
                       : null,
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  // Simulation Bottom Sheet — Appel Vocal STT
-  void _showVoiceRollCallSheet(
-    AppState state,
-    Seance seance,
-    List<User> students,
-  ) {
-    final Map<String, double> simulatedScores = {
-      for (int i = 0; i < students.length; i++)
-        students[i].id: 0.88 + (i % 8) * 0.01,
-    };
-
-    final Map<String, bool> selected = {for (final s in students) s.id: true};
-
-    final transcript = students
-        .take(3)
-        .map((s) => '« ${s.nomComplet} présent »')
-        .join(', ');
-
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final count = selected.values.where((v) => v).length;
-          return DraggableScrollableSheet(
-            initialChildSize: 0.75,
-            minChildSize: 0.5,
-            maxChildSize: 0.92,
-            expand: false,
-            builder: (ctx, scrollCtrl) => Column(
-              children: [
-                SheetHeader(
-                  title: 'Appel Vocal (STT) — Simulation',
-                  subtitle: 'Reconnaissance vocale speech_to_text (Français)',
-                  onClose: () => Navigator.pop(ctx),
-                ),
-                Padding(
-                  padding: _h20,
-                  child: InfoBanner(text: 'Transcription : $transcript'),
-                ),
-                const SizedBox(height: 8),
-                Expanded(
-                  child: ListView.builder(
-                    controller: scrollCtrl,
-                    itemCount: students.length,
-                    itemBuilder: (context, i) {
-                      final s = students[i];
-                      final score = simulatedScores[s.id] ?? 0.90;
-                      return _checkRow(
-                        s,
-                        selected[s.id] ?? false,
-                        'Réponse vocale',
-                        score,
-                        (v) => setSheetState(() => selected[s.id] = v ?? false),
-                      );
-                    },
-                  ),
-                ),
-                _sheetButton(
-                  'Valider $count réponse(s) vocale(s)',
-                  count == 0
-                      ? null
-                      : () {
-                          final Map<String, double> validated = {};
-                          selected.forEach((id, isSel) {
-                            if (isSel) {
-                              validated[id] = simulatedScores[id] ?? 0.90;
-                            }
-                          });
-                          HapticFeedback.lightImpact();
-                          save(
-                            context,
-                            state.applyBatchPresences(
-                              seanceId: seance.id,
-                              validatedStudentScores: validated,
-                              methode: 'voice',
-                            ),
-                          );
-                          Navigator.pop(ctx);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                '${validated.length} réponse(s) vocale(s) validée(s).',
-                              ),
-                            ),
-                          );
-                        },
                 ),
               ],
             ),
