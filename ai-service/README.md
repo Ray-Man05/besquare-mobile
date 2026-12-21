@@ -1,13 +1,17 @@
-# Smart Absence — AI Service (face)
+# Smart Absence — AI Service (face + voice)
 
-A small Python/FastAPI service that enrolls student faces and proposes matches
-for a classroom session. It is intentionally narrow:
+A small Python/FastAPI service that enrolls student faces, matches on-device
+face embeddings, and transcribes short voice clips for roll call. It is
+intentionally narrow:
 
 - stores **128-D embeddings only** in SQLite — never images, names, or emails;
 - **never writes attendance** — the teacher confirms every record in Flutter /
   Firestore;
 - only searches the roster the caller sends with each scan;
-- returns proposals with distance, margin and hit count, not a verdict.
+- returns proposals with distance, margin and hit count, not a verdict;
+- voice clips (`POST /voice/transcribe`) are transcribed **in memory** by local
+  `faster-whisper` (CPU int8) with the roster names as prompt; audio is never
+  written to disk, never stored, never sent to a cloud.
 
 The wire contract is [`contract/openapi.yaml`](contract/openapi.yaml). Read
 [`contract/README.md`](contract/README.md) for the frozen decisions.
@@ -15,17 +19,15 @@ The wire contract is [`contract/openapi.yaml`](contract/openapi.yaml). Read
 This service is consumed by the Flutter app; it has no Firebase/Firestore
 dependency of its own.
 
-**Scope:** this branch implements facial recognition only. Voice roll call
-(`/voice/transcribe` in the module inventory) is not part of it.
-
 ## Status
 
-- All five endpoints implemented against the contract, plus `/docs`.
-- Fast suite (fake engine) and a real dlib smoke test; contract tests compare the
-  generated schema with `contract/openapi.yaml`.
-- Streamlit demo for manual enrollment/recognition.
-- **Not wired into the Flutter app yet.** This PR only publishes the service and
-  its contract so the mobile side can build against it.
+- Face (raw legacy + on-device embeddings) and voice endpoints implemented
+  against the contract, plus `/docs`.
+- Fast suite (fake engine + fake transcriber) and contract tests compare the
+  generated schema with `contract/openapi.yaml` — 132 tests pass.
+- Voice uses `faster-whisper>=1.2,<1.3`; the model (`small` int8 by default)
+  is downloaded on first transcription (or reuse a cache with
+  `AI_VOICE_DOWNLOAD_ROOT`).
 
 ## Requirements
 
@@ -65,6 +67,28 @@ port in the firewall:
 uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
+## Models
+
+| Purpose | Model | Runtime / size | Where |
+|---|---|---|---|
+| Face detection + 5 landmarks | **YuNet** (OpenCV Zoo, ONNX, MIT) | `opencv_dart` 2.3.3 / OpenCV 4.13, 232 KB | Phone (`mobile/app/assets/models/`) |
+| Face embeddings (128-D) | **SFace / MobileFaceNet** (OpenCV Zoo, ONNX int8, Apache-2.0) | 9.9 MB; cosine ≥ 0.363, margin ≥ 0.08, ≥ 2 frames | Phone; server only compares embeddings |
+| Voice transcription | **faster-whisper** (MIT) default `small` (configurable `base`) | CTranslate2 CPU int8, ≈ 460 MB for `small` | PC local service `/voice/transcribe` |
+
+The service stores only 128-D face embeddings in SQLite (`face_templates`,
+512-byte BLOB; `enrollment_events`). It never stores images, video, audio or scan
+data; voice audio is decoded/transcribed in memory (stdlib `wave` + numpy) and
+discarded immediately. No cloud AI is used.
+
+## Local network setup (required before the app works)
+
+1. Phone and PC must be on the **same Wi-Fi/LAN** (e.g. `192.168.11.x`).
+2. Start the service on all interfaces: `uv run uvicorn app.main:app --host 0.0.0.0 --port 8000` (port **8000**; not `127.0.0.1`).
+3. Get the PC IP with `hostname -I` (e.g. `192.168.11.172`); it changes with the network.
+4. In BeSquare: **Paramètres → Service IA → Serveur IA** enter that IP only (e.g. `192.168.11.172`; app shows `http://<IP>:8000`). This setting is in memory and resets on a cold start.
+5. Test `http://<PC-IP>:8000/health` from the phone browser; allow port 8000 on the PC firewall (`sudo ufw allow 8000/tcp`).
+6. First voice request loads/downloads the Whisper model (cache with `AI_VOICE_DOWNLOAD_ROOT` or set `AI_VOICE_MODEL=base`). Log shows `POST /voice/transcribe` / `/face/*-embeddings` from the phone IP.
+
 ## Consuming it from Flutter
 
 The contract is `multipart/form-data` in and camelCase JSON out, so
@@ -75,6 +99,9 @@ The contract is `multipart/form-data` in and camelCase JSON out, so
 | `POST /face/enroll` | `studentId`, `consentVersion` | `images` (1–5) |
 | `POST /face/scan` | `sessionId`, `classId`, `studentIds` (JSON array) | `frames` (1–8) |
 | `POST /face/scan-video` | `sessionId`, `classId`, `studentIds` (JSON array) | `video` (1 short video) |
+| `POST /face/enroll-embeddings` | JSON body (embeddings only) | — |
+| `POST /face/scan-embeddings` | JSON body (embeddings + boxes) | — |
+| `POST /voice/transcribe` | `rosterNames` (JSON array of full names) | `audio` (WAV PCM16 mono 16 kHz) |
 | `GET /face/{studentId}` | — | — |
 | `DELETE /face/{studentId}` | — | — |
 | `GET /health` | — | — |
@@ -89,7 +116,11 @@ Rules that matter on the client side:
 - Call `/face/scan` with the session roster only, then let the teacher confirm.
   Persist attendance (with `methode: "face"`, `checkedByHuman: true`) in
   Firestore from the app.
-- If `AI_API_KEY` is set, send it as the `X-API-Key` header.
+- Voice: record short clips at **16 kHz mono PCM16** (30 s / 4 MB max), send a
+  WAV plus `rosterNames` JSON array (used as Whisper `initial_prompt`). The
+  transcript is matched against the roster on the app side; audio is discarded
+  immediately by the service (in memory only). Same Wi-Fi/LAN is required.
+- If `AI_API_KEY` is set, send it as the `X-API-Key` header on every request.
 
 Base URLs:
 
@@ -158,6 +189,14 @@ Every value can be set through the environment (see `.env.example`).
 | `AI_MIN_MARGIN` | `0.08` | Min gap to the runner-up student |
 | `AI_MIN_HITS` | `2` | Distinct frames needed to accept |
 | `AI_MIN_FACE_PX` | `80` | Skip faces smaller than this |
+| `AI_VOICE_MODEL` | `small` | faster-whisper model (`small`, `base`, …) |
+| `AI_VOICE_COMPUTE_TYPE` | `int8` | CTranslate2 compute type (CPU int8) |
+| `AI_VOICE_CPU_THREADS` | `8` | CPU threads for Whisper |
+| `AI_VOICE_LANGUAGE` | `fr` | Transcription language |
+| `AI_VOICE_MAX_BYTES` | `4194304` | Max WAV upload size |
+| `AI_VOICE_MAX_SECONDS` | `30` | Max clip duration |
+| `AI_VOICE_MAX_ROSTER` | `200` | Max names in `rosterNames` |
+| `AI_VOICE_DOWNLOAD_ROOT` | unset | Optional Whisper model cache directory |
 | `AI_TOP_K` | `3` | Candidates returned per detection |
 | `AI_MAX_FRAMES` | `8` | Frames per scan |
 | `AI_MAX_FRAME_BYTES` | `2097152` | Max bytes per frame |

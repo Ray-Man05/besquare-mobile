@@ -20,6 +20,7 @@ the generated schema (`/openapi.json`) with this file in a test.
 | Attendance | never written by this service | teacher validation is mandatory |
 | Score | display helper only | decision uses distance + margin |
 | Delete | idempotent | safe retries on consent withdrawal |
+| Voice | local faster-whisper, audio in memory only, never stored | privacy: no cloud, no audio persistence; transcript returned for app-side roster matching |
 
 ## Endpoint summary
 
@@ -29,8 +30,21 @@ the generated schema (`/openapi.json`) with this file in a test.
 | POST | `/face/enroll` | 1–5 photos → embeddings |
 | POST | `/face/scan` | 1–8 frames + roster → detections + proposals |
 | POST | `/face/scan-video` | 1 video → up to 8 sampled frames → detections + proposals |
+| POST | `/face/enroll-embeddings` | on-device embeddings → SQLite templates |
+| POST | `/face/scan-embeddings` | on-device embeddings → cosine matching |
+| POST | `/voice/transcribe` | short WAV clip + `rosterNames` → local Whisper transcript (audio not stored) |
 | GET | `/face/{studentId}` | enrollment metadata |
 | DELETE | `/face/{studentId}` | erase templates |
+
+## Local network / port / IP
+
+The Flutter app calls this service directly over the same Wi-Fi/LAN:
+- Start on `0.0.0.0:8000` (`uv run uvicorn app.main:app --host 0.0.0.0 --port 8000`).
+- Find the PC IP (`hostname -I`, e.g. `192.168.11.172`; it changes with the network).
+- In BeSquare **Paramètres → Service IA → Serveur IA**, enter the IP only (e.g. `192.168.11.172`); the app displays `http://<IP>:8000`. The setting is in memory and resets on cold start.
+- Verify from the phone browser: `http://<IP>:8000/health`. Allow port 8000 in the PC firewall if needed.
+
+Models: phone-side **YuNet** (detection) + **SFace / MobileFaceNet** (128-D embeddings) sent to `/face/enroll-embeddings` and `/face/scan-embeddings`; local **faster-whisper** (`small` int8 default) for `/voice/transcribe`. SQLite stores only 512-byte embedding BLOBs and enrollment events; audio/video/images are never stored or sent to a cloud.
 
 ## Generated schema check
 
@@ -62,6 +76,11 @@ curl -X POST http://localhost:8000/face/scan-video \
   -F "classId=cl_demo" \
   -F 'studentIds=["u_demo"]' \
   -F "video=@classroom.mp4"
+
+# Voice roll call (16 kHz mono PCM16 WAV; roster used as Whisper prompt)
+curl -X POST http://localhost:8000/voice/transcribe \
+  -F "audio=@voice.wav;type=audio/wav" \
+  -F 'rosterNames=["Salmane Elouzi","Walid Idrissi Labkhati"]'
 ```
 
 Replace `photo.jpg` / `frame.jpg` / `classroom.mp4` with any consented JPEG, PNG, or

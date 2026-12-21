@@ -45,7 +45,7 @@ class RollCallMatcher {
 
   final Map<String, List<String>> _names;
 
-  static const double _tokenThreshold = 0.75;
+  static const double _matchThreshold = 0.75;
 
   static const Map<String, String> _charMap = {
     'à': 'a',
@@ -143,49 +143,50 @@ class RollCallMatcher {
       return RollCallResult(matches: matches, ambiguousNames: ambiguousNames);
     }
 
+    // Compare aussi le nom "compact" (sans espaces) : la reconnaissance vocale
+    // coupe ou colle souvent les mots (« El Ouzi » vs « Elouzi », « Lab khati »).
+    final compactNames = {
+      for (final entry in _names.entries) entry.key: entry.value.join(),
+    };
+    var maxNameTokens = 1;
+    for (final tokens in _names.values) {
+      if (tokens.length > maxNameTokens) maxNameTokens = tokens.length;
+    }
+    final maxSpan = maxNameTokens + 2;
+
     // Find name occurrences left to right.
     final spans = <_NameSpan>[];
     var i = 0;
     while (i < words.length) {
-      final candidates = <_NameCandidate>[];
-      for (final entry in _names.entries) {
-        final nameTokens = entry.value;
-        if (i + nameTokens.length > words.length) continue;
-        var total = 0.0;
-        var ok = true;
-        for (var k = 0; k < nameTokens.length; k++) {
-          final score = _tokenScore(words[i + k], nameTokens[k]);
-          if (score < _tokenThreshold) {
-            ok = false;
-            break;
+      _NameCandidate? best;
+      final tiedIds = <String>{};
+      for (var len = 1; len <= maxSpan && i + len <= words.length; len++) {
+        final compact = words.sublist(i, i + len).join();
+        for (final entry in compactNames.entries) {
+          final name = entry.value;
+          final maxLen = compact.length > name.length
+              ? compact.length
+              : name.length;
+          final minLen = compact.length < name.length
+              ? compact.length
+              : name.length;
+          if (maxLen == 0 || minLen / maxLen < 0.6) continue;
+          final score = _tokenScore(compact, name);
+          if (score < _matchThreshold) continue;
+          if (best == null || score > best.score + 1e-9) {
+            best = _NameCandidate(entry.key, len, score, compact.length);
+            tiedIds
+              ..clear()
+              ..add(entry.key);
+          } else if ((score - best.score).abs() <= 1e-9 &&
+              compact.length == best.compactLength) {
+            tiedIds.add(entry.key);
           }
-          total += score;
-        }
-        if (ok) {
-          candidates.add(
-            _NameCandidate(
-              entry.key,
-              nameTokens.length,
-              total / nameTokens.length,
-            ),
-          );
         }
       }
-      if (candidates.isNotEmpty) {
-        candidates.sort((a, b) {
-          final byScore = b.score.compareTo(a.score);
-          return byScore != 0 ? byScore : b.length.compareTo(a.length);
-        });
-        final best = candidates.first;
-        final tied = candidates
-            .where(
-              (c) =>
-                  (c.score - best.score).abs() < 1e-9 &&
-                  c.length == best.length,
-            )
-            .toList();
+      if (best != null) {
         final heard = words.sublist(i, i + best.length).join(' ');
-        if (tied.length > 1) {
+        if (tiedIds.length > 1) {
           ambiguousNames.add(heard);
           spans.add(_NameSpan(i, i + best.length, null, 0));
         } else {
@@ -282,8 +283,14 @@ class _NameCandidate {
   final String studentId;
   final int length;
   final double score;
+  final int compactLength;
 
-  const _NameCandidate(this.studentId, this.length, this.score);
+  const _NameCandidate(
+    this.studentId,
+    this.length,
+    this.score,
+    this.compactLength,
+  );
 }
 
 class _NameSpan {

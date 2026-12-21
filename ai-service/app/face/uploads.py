@@ -102,6 +102,30 @@ def parse_student_ids(raw: str, max_students: int) -> list[str]:
     return roster
 
 
+def validate_roster_list(values: list[str], max_students: int) -> list[str]:
+    """Validate a JSON roster already decoded to a list of strings."""
+    roster: list[str] = []
+    for value in values:
+        student_id = (value or "").strip()
+        if not student_id or len(student_id) > MAX_STUDENT_ID_LENGTH:
+            raise ApiError(
+                400,
+                "INVALID_ROSTER",
+                f"every studentId must be 1-{MAX_STUDENT_ID_LENGTH} characters",
+            )
+        if student_id not in roster:
+            roster.append(student_id)
+    if not roster:
+        raise ApiError(400, "INVALID_ROSTER", "studentIds must not be empty")
+    if len(roster) > max_students:
+        raise ApiError(
+            413,
+            "ROSTER_TOO_LARGE",
+            f"at most {max_students} students are allowed per scan",
+        )
+    return roster
+
+
 def validate_student_id(student_id: str) -> str:
     value = (student_id or "").strip()
     if not value or len(value) > MAX_STUDENT_ID_LENGTH:

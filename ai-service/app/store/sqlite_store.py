@@ -124,7 +124,7 @@ class SqliteTemplateStore:
         return len(embeddings)
 
     def get_templates(
-        self, student_ids: list[str]
+        self, student_ids: list[str], model_version: str | None = None
     ) -> dict[str, list[np.ndarray]]:
         self._ensure_initialized()
         unique_ids = [student_id for student_id in dict.fromkeys(student_ids) if student_id]
@@ -132,15 +132,20 @@ class SqliteTemplateStore:
             return {}
 
         placeholders = ",".join("?" for _ in unique_ids)
+        params: list[object] = list(unique_ids)
+        model_clause = ""
+        if model_version:
+            model_clause = " AND model_version = ?"
+            params.append(model_version)
         with self._lock, self._connect() as connection:
             rows = connection.execute(
                 f"""
                 SELECT student_id, embedding
                 FROM face_templates
-                WHERE student_id IN ({placeholders})
+                WHERE student_id IN ({placeholders}){model_clause}
                 ORDER BY student_id, id
                 """,
-                unique_ids,
+                params,
             ).fetchall()
 
         templates: dict[str, list[np.ndarray]] = {}

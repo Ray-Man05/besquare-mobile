@@ -261,6 +261,95 @@ class AiServiceClient {
     );
   }
 
+  /// Inscrit un étudiant avec des empreintes calculées sur l'appareil.
+  ///
+  /// Aucune image n'est envoyée : uniquement les vecteurs 128-D.
+  Future<EnrollResponse> enrollEmbeddings({
+    required String studentId,
+    required String consentVersion,
+    required String modelVersion,
+    required List<List<double>> embeddings,
+  }) async {
+    if (embeddings.isEmpty) {
+      throw ArgumentError('embeddings ne peut pas être vide.');
+    }
+    final response = await _guard(
+      () => _httpClient.post(
+        _url('/face/enroll-embeddings'),
+        headers: {..._headers(), 'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'studentId': studentId,
+          'consentVersion': consentVersion,
+          'modelVersion': modelVersion,
+          'embeddings': embeddings,
+        }),
+      ),
+      timeout: scanTimeout,
+    );
+    _throwOnError(response);
+    final map = jsonDecode(response.body) as Map<String, dynamic>;
+    return EnrollResponse.fromMap(map);
+  }
+
+  /// Scanne des empreintes calculées sur l'appareil (aucune image envoyée).
+  Future<ScanResponse> scanEmbeddings({
+    required String sessionId,
+    required String classId,
+    required List<String> studentIds,
+    required String modelVersion,
+    required List<ScanEmbeddingFrame> frames,
+  }) async {
+    if (studentIds.isEmpty) {
+      throw ArgumentError('studentIds ne peut pas être vide.');
+    }
+    if (frames.isEmpty) {
+      throw ArgumentError('frames ne peut pas être vide.');
+    }
+    final response = await _guard(
+      () => _httpClient.post(
+        _url('/face/scan-embeddings'),
+        headers: {..._headers(), 'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'sessionId': sessionId,
+          'classId': classId,
+          'studentIds': studentIds,
+          'modelVersion': modelVersion,
+          'frames': frames.map((frame) => frame.toMap()).toList(),
+        }),
+      ),
+      timeout: scanTimeout,
+    );
+    _throwOnError(response);
+    final map = jsonDecode(response.body) as Map<String, dynamic>;
+    return ScanResponse.fromMap(map);
+  }
+
+  /// Transcrit un court extrait vocal avec le service local (Whisper).
+  ///
+  /// [wavBytes] est un WAV PCM16 mono 16 kHz produit en mémoire sur le
+  /// téléphone ; [rosterNames] fournit le prompt (noms complets) au serveur.
+  /// Aucun audio n'est conservé côté serveur ni dans l'application.
+  Future<VoiceTranscriptionResponse> transcribeVoice({
+    required Uint8List wavBytes,
+    required List<String> rosterNames,
+  }) {
+    if (wavBytes.isEmpty) {
+      throw ArgumentError('wavBytes ne peut pas être vide.');
+    }
+    if (rosterNames.isEmpty) {
+      throw ArgumentError('rosterNames ne peut pas être vide.');
+    }
+    return _multipartPost(
+      path: '/voice/transcribe',
+      fields: {'rosterNames': jsonEncode(rosterNames)},
+      fieldName: 'audio',
+      files: [wavBytes],
+      fileNames: const ['voice.wav'],
+      timeout: scanTimeout,
+      parser: (map) => VoiceTranscriptionResponse.fromMap(map),
+    );
+  }
+
   /// Lit le statut d'inscription d'un étudiant (GET /face/{studentId}).
   Future<FaceStatusResponse> faceStatus(String studentId) async {
     final response = await _guard(

@@ -1,35 +1,37 @@
-/// Appel vocal (STT) sur l'appareil : le professeur appelle les étudiants par
-/// leur nom, l'étudiant répond « présent », la transcription est associée au
-/// roster de la séance. Aucun audio n'est enregistré ni conservé ; l'enseignant
-/// valide avant l'écriture des présences.
+/// Appel vocal (STT) via le service IA local (faster-whisper) : le professeur
+/// appelle les étudiants par leur nom complet, l'étudiant répond « présent »,
+/// l'audio est transcrit sur le PC (même réseau) puis supprimé immédiatement.
+/// Aucun audio n'est conservé ; l'enseignant valide avant d'écrire les présences.
 library;
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:speech_to_text/speech_recognition_error.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
-import 'package:speech_to_text/speech_to_text.dart';
 
 import '../models/seance.dart';
 import '../models/user.dart';
 import '../state/app_state.dart';
+import '../services/ai_service_client.dart';
+import '../services/ai_service_config.dart';
+import '../services/ai_service_models.dart';
 import '../voice/roll_call_matcher.dart';
-import '../voice/speech_errors.dart';
+import '../voice/voice_recorder.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/ui.dart';
 
 const _h20 = EdgeInsets.symmetric(horizontal: 20);
+// 28 s client-side margin below the server's 30 s limit.
+const _maxRecording = Duration(seconds: 28);
 
 void showVoiceRollCallSheet(
   BuildContext context, {
   required Seance seance,
   required List<User> students,
-  SpeechToText? speech,
+  VoiceRecorder? recorder,
+  AiServiceClient? client,
 }) {
   // Opt-in biométrique (Loi 09-08) : seuls les étudiants consentants sont appelés.
   final eligible = students.where((s) => s.biometricConsent).toList();
@@ -39,7 +41,8 @@ void showVoiceRollCallSheet(
     builder: (_) => _VoiceRollCallSheet(
       seance: seance,
       students: eligible,
-      speech: speech ?? SpeechToText(),
+      recorder: recorder,
+      client: client,
     ),
   );
 }
@@ -47,12 +50,14 @@ void showVoiceRollCallSheet(
 class _VoiceRollCallSheet extends StatefulWidget {
   final Seance seance;
   final List<User> students;
-  final SpeechToText speech;
+  final VoiceRecorder? recorder;
+  final AiServiceClient? client;
 
   const _VoiceRollCallSheet({
     required this.seance,
     required this.students,
-    required this.speech,
+    this.recorder,
+    this.client,
   });
 
   @override
@@ -61,22 +66,21 @@ class _VoiceRollCallSheet extends StatefulWidget {
 
 class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
   late final RollCallMatcher _matcher;
+  late final VoiceRecorder _recorder;
   String _committed = '';
-  String _live = '';
-  String _lastTranscript = '';
   Map<String, VoiceReply> _replies = const {};
   Map<String, double> _scores = const {};
   List<String> _ambiguous = const [];
   final Map<String, bool> _manual = {};
-  bool _initializing = true;
-  bool _available = false;
-  bool _wantListening = false;
-  bool _listening = false;
+  bool _starting = false;
+  bool _recording = false;
+  bool _transcribing = false;
   bool _saving = false;
   bool _closed = false;
-  bool _restartTimerActive = false;
   String? _error;
-  String? _localeId;
+  String? _voiceModelVersion;
+  Timer? _maxTimer;
+  AiServiceClient? _ownedClient;
 
   @override
   void initState() {
@@ -84,129 +88,182 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
     _matcher = RollCallMatcher({
       for (final s in widget.students) s.id: s.nomComplet,
     });
-    _initSpeech();
+    _recorder = widget.recorder ?? RecordVoiceRecorder();
   }
 
   @override
   void dispose() {
     _closed = true;
-    widget.speech.cancel();
+    _maxTimer?.cancel();
+    _ownedClient?.dispose();
+    _ownedClient = null;
+    unawaited(_recorder.dispose());
     super.dispose();
   }
 
-  Future<void> _initSpeech() async {
-    if (widget.students.isEmpty) {
-      setState(() => _initializing = false);
-      return;
+  String _friendlyError(Object e) {
+    if (e is AiServiceException) {
+      switch (e.code) {
+        case 'AUDIO_TOO_LONG':
+        case 'AUDIO_TOO_LARGE':
+          return 'Extrait audio trop long ou trop volumineux (max 28 s / 1 Mo).';
+        case 'VOICE_UNAVAILABLE':
+          return 'Service vocal indisponible sur le PC. Vérifiez que le '
+              'service IA est démarré et le modèle Whisper installé.';
+        case 'INVALID_AUDIO':
+          return 'Extrait audio invalide. Réessayez.';
+        case 'UNAUTHORIZED':
+          return 'Clé API requise ou invalide.';
+        case 'INVALID_ROSTER':
+          return 'Liste des étudiants invalide.';
+        default:
+          return 'Erreur du service vocal : ${e.detail}';
+      }
     }
+    if (e is AiServiceHttpException) {
+      return 'Erreur du service IA (${e.statusCode}).';
+    }
+    return e.toString();
+  }
+
+  void _onRecorderError(Object error) {
+    if (!mounted || _closed) return;
+    _maxTimer?.cancel();
+    _maxTimer = null;
+    setState(() {
+      _recording = false;
+      _starting = false;
+      _error = 'Micro indisponible : $error';
+    });
+  }
+
+  void _onRecorderDone() {
+    if (!mounted || _closed || !_recording) return;
+    _maxTimer?.cancel();
+    _maxTimer = null;
+    setState(() {
+      _recording = false;
+      _starting = false;
+      _error = 'Enregistrement interrompu. Réessayez.';
+    });
+  }
+
+  Future<void> _startRecording() async {
+    if (_saving || _transcribing || _recording || _starting) return;
+    setState(() {
+      _starting = true;
+      _error = null;
+    });
     try {
-      final available = await widget.speech.initialize(
-        onStatus: _onStatus,
-        onError: _onError,
-      );
-      if (!mounted) return;
-      if (!available) {
+      final granted = await _recorder.hasPermission();
+      if (!mounted || _closed) {
+        if (mounted) setState(() => _starting = false);
+        return;
+      }
+      if (!granted) {
         setState(() {
-          _initializing = false;
-          _available = false;
-          _error = 'Reconnaissance vocale indisponible sur cet appareil.';
+          _starting = false;
+          _error = 'Autorisez le microphone pour utiliser l\'appel vocal.';
         });
         return;
       }
-      try {
-        final locales = await widget.speech.locales();
-        if (!mounted) return;
-        final french = locales.where(
-          (locale) => locale.localeId.toLowerCase().startsWith('fr'),
-        );
-        _localeId = french.isEmpty ? null : french.first.localeId;
-      } catch (_) {
-        // Fall back to the system locale.
-      }
-      if (!mounted) return;
-      setState(() {
-        _initializing = false;
-        _available = true;
-        _wantListening = true;
-      });
-      await _startListening();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _initializing = false;
-        _available = false;
-        _error = 'Reconnaissance vocale indisponible : $e';
-      });
-    }
-  }
-
-  Future<void> _startListening() async {
-    if (_closed || !_available || !_wantListening || widget.speech.isListening) {
-      return;
-    }
-    try {
-      await widget.speech.listen(
-        onResult: _onResult,
-        listenOptions: SpeechListenOptions(
-          localeId: _localeId,
-          partialResults: true,
-          cancelOnError: false,
-          listenMode: ListenMode.dictation,
-          // Prefer on-device recognition on Android (raw audio stays on phone
-          // when the offline language pack is available).
-          onDevice: defaultTargetPlatform == TargetPlatform.android,
-          listenFor: const Duration(seconds: 30),
-          pauseFor: const Duration(seconds: 6),
-        ),
+      await _recorder.start(
+        onError: _onRecorderError,
+        onDone: _onRecorderDone,
       );
-      if (!mounted) return;
+      if (!mounted || _closed) {
+        // Feuille fermée pendant le démarrage natif : libère le micro.
+        unawaited(_recorder.cancel());
+        return;
+      }
       setState(() {
-        _listening = true;
+        _starting = false;
+        _recording = true;
         _error = null;
       });
-    } on ListenFailedException {
-      // Previous session not fully closed yet: try again shortly.
-      if (!mounted) return;
-      setState(() => _listening = false);
-      _scheduleRestart();
+      _maxTimer?.cancel();
+      _maxTimer = Timer(_maxRecording, () {
+        if (mounted && !_closed) {
+          unawaited(_stopAndTranscribe());
+        }
+      });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || _closed) return;
       setState(() {
-        _listening = false;
-        _wantListening = false;
+        _starting = false;
+        _recording = false;
         _error = 'Micro indisponible : $e';
       });
     }
   }
 
-  void _scheduleRestart() {
-    if (_closed || !_wantListening || _restartTimerActive) return;
-    _restartTimerActive = true;
-    Future<void>.delayed(const Duration(milliseconds: 400), () {
-      _restartTimerActive = false;
-      if (!mounted || _closed || !_wantListening) return;
-      _startListening();
+  Future<void> _stopAndTranscribe() async {
+    if (!_recording || _transcribing || _saving) return;
+    _maxTimer?.cancel();
+    _maxTimer = null;
+    setState(() {
+      _recording = false;
+      _starting = false;
+      _transcribing = true;
+      _error = null;
     });
-  }
-
-  void _commitLive() {
-    final live = _live.trim();
-    if (live.isEmpty) return;
-    final existing = _committed.trim();
-    _committed = existing.isEmpty ? live : '$existing $live';
-    _live = '';
-    _lastTranscript = _committed;
-  }
-
-  void _onResult(SpeechRecognitionResult result) {
-    if (!mounted || _closed) return;
-    _live = result.recognizedWords;
-    final transcript = _committed.trim().isEmpty
-        ? _live
-        : '${_committed.trim()} $_live';
-    _lastTranscript = transcript;
-    _applyTranscript(transcript);
-    setState(() {});
+    AiServiceClient? ownedClient;
+    try {
+      final wav = await _recorder.stop();
+      if (!mounted || _closed) return;
+      if (wav == null || wav.length <= 44) {
+        setState(() {
+          _transcribing = false;
+          _error = 'Enregistrement vide : parlez plus près du microphone.';
+        });
+        return;
+      }
+      final AiServiceClient client;
+      if (widget.client != null) {
+        client = widget.client!;
+      } else {
+        final state = context.read<AppState>();
+        final config = AiServiceConfig.lan(state.aiServerHost);
+        ownedClient = AiServiceClient(
+          baseUrl: config.baseUrl,
+          apiKey: config.apiKey,
+        );
+        _ownedClient = ownedClient;
+        client = ownedClient;
+      }
+      final result = await client.transcribeVoice(
+        wavBytes: wav,
+        rosterNames: widget.students.map((s) => s.nomComplet).toList(),
+      );
+      if (!mounted || _closed) return;
+      final text = result.transcript.trim();
+      if (text.isEmpty) {
+        setState(() {
+          _transcribing = false;
+          _error = 'Aucune parole reconnue. Réessayez en parlant clairement.';
+        });
+        return;
+      }
+      final existing = _committed.trim();
+      _committed = existing.isEmpty ? text : '$existing $text';
+      _voiceModelVersion = result.model;
+      _applyTranscript(_committed);
+      setState(() {
+        _transcribing = false;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted || _closed) return;
+      setState(() {
+        _transcribing = false;
+        _error = _friendlyError(e);
+      });
+    } finally {
+      if (ownedClient != null) {
+        if (identical(_ownedClient, ownedClient)) _ownedClient = null;
+        ownedClient.dispose();
+      }
+    }
   }
 
   void _applyTranscript(String transcript) {
@@ -218,81 +275,6 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
       for (final entry in result.matches.entries) entry.key: entry.value.score,
     };
     _ambiguous = result.ambiguousNames;
-  }
-
-  void _onStatus(String status) {
-    if (!mounted || _closed) return;
-    if (status == SpeechToText.listeningStatus) {
-      if (!_listening) setState(() => _listening = true);
-      return;
-    }
-    if (status == SpeechToText.doneStatus ||
-        status == SpeechToText.notListeningStatus) {
-      _commitLive();
-      if (_listening) setState(() => _listening = false);
-      _scheduleRestart();
-    }
-  }
-
-  void _onError(SpeechRecognitionError error) {
-    if (!mounted || _closed) return;
-    _commitLive();
-    switch (classifySpeechError(error.errorMsg)) {
-      case SpeechErrorAction.retry:
-        if (_listening) setState(() => _listening = false);
-        _scheduleRestart();
-      case SpeechErrorAction.retrySystemLocale:
-        if (_localeId != null) {
-          setState(() {
-            _localeId = null;
-            _listening = false;
-          });
-          _scheduleRestart();
-        } else {
-          setState(() {
-            _wantListening = false;
-            _listening = false;
-            _error = 'Langue de reconnaissance indisponible.';
-          });
-        }
-      case SpeechErrorAction.stop:
-        setState(() {
-          _wantListening = false;
-          _listening = false;
-          _error = error.errorMsg == 'error_permission'
-              ? 'Autorisez le microphone pour utiliser l\'appel vocal.'
-              : 'Erreur de reconnaissance vocale : ${error.errorMsg}';
-        });
-    }
-  }
-
-  Future<void> _toggleListening() async {
-    if (_saving || !_available) return;
-    if (_wantListening) {
-      _wantListening = false;
-      _commitLive();
-      await widget.speech.stop();
-      if (!mounted) return;
-      setState(() {
-        _listening = false;
-        _applyTranscript(_committed);
-      });
-    } else {
-      setState(() {
-        _wantListening = true;
-        _error = null;
-      });
-      await _startListening();
-    }
-  }
-
-  Future<void> _retryInit() async {
-    setState(() {
-      _initializing = true;
-      _available = false;
-      _error = null;
-    });
-    await _initSpeech();
   }
 
   bool _isSelected(User student) =>
@@ -316,7 +298,7 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
         seanceId: widget.seance.id,
         validatedStudentScores: validated,
         methode: 'voice',
-        modelVersion: 'speech_to_text',
+        modelVersion: _voiceModelVersion ?? 'faster-whisper',
       );
       if (!mounted) return;
       navigator.pop();
@@ -407,7 +389,23 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
   Widget build(BuildContext context) {
     final students = widget.students;
     final selectedCount = students.where(_isSelected).length;
-    final displayTranscript = _lastTranscript.trim();
+    final displayTranscript = _committed.trim();
+    final unansweredNames = [
+      for (final s in students)
+        if (_replies[s.id] == VoiceReply.none) s.nomComplet,
+    ];
+    final busy = _starting || _recording || _transcribing || _saving;
+    final bannerText = _saving
+        ? 'Enregistrement...'
+        : _transcribing
+        ? 'Transcription en cours...'
+        : _starting
+        ? 'Démarrage du microphone...'
+        : _recording
+        ? 'Enregistrement en cours (28 s max) : appelez un étudiant, '
+              'l\'étudiant répond « présent », puis appuyez sur « Arrêter ».'
+        : 'Appuyez sur « Parler », appelez un étudiant, l\'étudiant répond '
+              '« présent », puis appuyez sur « Arrêter ».';
     return DraggableScrollableSheet(
       initialChildSize: 0.8,
       minChildSize: 0.5,
@@ -417,74 +415,31 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
         children: [
           SheetHeader(
             title: 'Appel Vocal (STT)',
-            subtitle: 'Reconnaissance vocale sur l\'appareil (Français)',
+            subtitle: 'Reconnaissance via le service IA local (Whisper)',
             onClose: () => Navigator.pop(ctx),
           ),
           Padding(
             padding: _h20,
-            child: InfoBanner(
-              text: _saving
-                  ? 'Enregistrement...'
-                  : !_available
-                  ? 'Reconnaissance vocale indisponible.'
-                  : _wantListening
-                  ? 'Écoute en cours : appelez chaque étudiant, '
-                        'l\'étudiant répond « présent ».'
-                  : 'Écoute arrêtée. Appuyez sur « Reprendre l\'écoute ».',
-            ),
+            child: InfoBanner(text: bannerText),
           ),
           const SizedBox(height: 8),
           Expanded(
             child: ListView(
               controller: scrollCtrl,
               children: [
-                if (_initializing)
-                  const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (students.isEmpty)
+                if (students.isEmpty)
                   const EmptyStateWidget(
                     title: 'Aucun consentement',
                     description:
                         'Aucun étudiant n\'a consenti à la biométrie dans '
                         'cette classe.',
                   )
-                else if (!_available)
-                  Padding(
-                    padding: _h20,
-                    child: Column(
-                      children: [
-                        const EmptyStateWidget(
-                          title: 'Micro indisponible',
-                          description:
-                              'La reconnaissance vocale n\'est pas disponible '
-                              'sur cet appareil ou le micro est bloqué.',
-                        ),
-                        if (_error != null)
-                          Text(
-                            _error!,
-                            style: TextStyle(
-                              color: cDanger(context),
-                              fontSize: 13,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        const SizedBox(height: 12),
-                        ElevatedButton.icon(
-                          onPressed: _retryInit,
-                          icon: const Icon(Icons.refresh),
-                          label: const Text('Réessayer'),
-                        ),
-                      ],
-                    ),
-                  )
                 else ...[
                   Padding(
                     padding: _h20,
                     child: Text(
                       displayTranscript.isEmpty
-                          ? 'Transcription : (en attente de parole…)'
+                          ? 'Transcription : (aucune transcription pour l\'instant…)'
                           : 'Transcription : $displayTranscript',
                       style: TextStyle(
                         fontSize: 13,
@@ -504,42 +459,77 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
                         ),
                       ),
                     ),
-                  const SizedBox(height: 8),
-                  ...students.map((s) => _voiceRow(context, s)),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
-                    child: OutlinedButton.icon(
-                      onPressed: _saving ? null : _toggleListening,
-                      icon: Icon(
-                        _wantListening
-                            ? Icons.stop_circle_outlined
-                            : Icons.mic,
-                      ),
-                      label: Text(
-                        _wantListening
-                            ? 'Arrêter l\'écoute'
-                            : 'Reprendre l\'écoute',
-                      ),
-                    ),
-                  ),
-                  if (_error != null)
+                  if (unansweredNames.isNotEmpty)
                     Padding(
-                      padding: _h20,
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                       child: Text(
-                        _error!,
+                        'Nom reconnu sans réponse « présent » : '
+                        '${unansweredNames.join(', ')} — dites « présent » '
+                        'ou cochez manuellement.',
                         style: TextStyle(
-                          color: cDanger(context),
-                          fontSize: 13,
+                          fontSize: 12,
+                          color: cWarning(context),
                         ),
                       ),
                     ),
+                  const SizedBox(height: 8),
+                  ...students.map((s) => _voiceRow(context, s)),
                 ],
               ],
             ),
           ),
+          if (students.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+              child: SizedBox(
+                width: double.infinity,
+                child: _transcribing
+                    ? OutlinedButton.icon(
+                        onPressed: null,
+                        icon: const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        label: const Text('Transcription en cours...'),
+                      )
+                    : _recording
+                    ? ElevatedButton.icon(
+                        onPressed: _saving ? null : _stopAndTranscribe,
+                        icon: const Icon(Icons.stop_circle_outlined),
+                        label: const Text('Arrêter et analyser'),
+                      )
+                    : _starting
+                    ? OutlinedButton.icon(
+                        onPressed: null,
+                        icon: const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                        label: const Text('Démarrage...'),
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: _saving ? null : _startRecording,
+                        icon: const Icon(Icons.mic),
+                        label: const Text('Parler'),
+                      ),
+              ),
+            ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text(
+                _error!,
+                style: TextStyle(
+                  color: cDanger(context),
+                  fontSize: 13,
+                ),
+              ),
+            ),
           _sheetButton(
             'Valider $selectedCount réponse(s) vocale(s)',
-            selectedCount == 0 || _saving
+            selectedCount == 0 || busy
                 ? null
                 : () => _validate(students),
           ),

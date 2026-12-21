@@ -43,10 +43,47 @@ def match_embedding(
     return candidates[: max(1, top_k)]
 
 
+def match_embedding_cosine(
+    embedding: np.ndarray,
+    templates: dict[str, list[np.ndarray]],
+    top_k: int = 3,
+) -> list[Candidate]:
+    """Match an SFace embedding using cosine similarity (threshold configurable)."""
+    query = np.asarray(embedding, dtype=np.float32)
+    q_norm = float(np.linalg.norm(query))
+    if q_norm == 0.0:
+        return []
+    candidates: list[Candidate] = []
+    for student_id, vectors in templates.items():
+        if not vectors:
+            continue
+        best_cos = -1.0
+        for vector in vectors:
+            candidate = np.asarray(vector, dtype=np.float32)
+            v_norm = float(np.linalg.norm(candidate))
+            if v_norm == 0.0:
+                continue
+            cos = float(np.dot(query, candidate) / (q_norm * v_norm))
+            if cos > best_cos:
+                best_cos = cos
+        if best_cos < -1.0:
+            continue
+        score = max(0.0, min(1.0, best_cos))
+        distance = max(0.0, 1.0 - best_cos)
+        candidates.append(
+            Candidate(student_id=student_id, distance=distance, score=score)
+        )
+    candidates.sort(key=lambda candidate: (candidate.distance, candidate.student_id))
+    return candidates[: max(1, top_k)]
+
+
 def aggregate_proposals(
     detections: list[Detection],
     frames_processed: int,
     settings: Settings,
+    *,
+    match_distance: float | None = None,
+    min_margin: float | None = None,
 ) -> list[Proposal]:
     """Combine per-frame, per-face evidence into one row per student.
 
@@ -57,13 +94,15 @@ def aggregate_proposals(
     if frames_processed <= 0:
         return []
 
+    distance_limit = settings.match_distance if match_distance is None else match_distance
+    margin_min = settings.min_margin if min_margin is None else min_margin
     state: dict[str, dict[str, object]] = {}
 
     for detection in detections:
         if not detection.candidates:
             continue
         best = detection.candidates[0]
-        if best.distance > settings.match_distance:
+        if best.distance > distance_limit:
             continue
 
         if len(detection.candidates) > 1:
@@ -100,8 +139,8 @@ def aggregate_proposals(
         margin = float(entry["margin"])
         accepted = (
             hits >= settings.min_hits
-            and best_distance <= settings.match_distance
-            and margin >= settings.min_margin
+            and best_distance <= distance_limit
+            and margin >= margin_min
         )
         proposals.append(
             Proposal(

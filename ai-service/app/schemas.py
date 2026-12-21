@@ -101,8 +101,40 @@ class ScanResponse(ApiModel):
     proposals: list[Proposal]
 
 
+class EmbeddingEnrollRequest(ApiModel):
+    student_id: str = Field(min_length=1, max_length=128)
+    consent_version: str = Field(min_length=1, max_length=64)
+    model_version: str = Field(min_length=1, max_length=64)
+    embeddings: list[list[float]]
+
+
+class ScanEmbeddingFace(ApiModel):
+    box: Box
+    embedding: list[float]
+
+
+class ScanEmbeddingFrame(ApiModel):
+    frame_index: int = Field(ge=0)
+    faces: list[ScanEmbeddingFace]
+
+
+class EmbeddingScanRequest(ApiModel):
+    session_id: str = Field(min_length=1, max_length=128)
+    class_id: str = Field(min_length=1, max_length=128)
+    student_ids: list[str]
+    model_version: str = Field(min_length=1, max_length=64)
+    frames: list[ScanEmbeddingFrame]
+
+
 class ErrorResponse(ApiModel):
     detail: str
     code: str
     request_id: str | None = None
     items: list[EnrollItem] | None = None
+
+
+class VoiceTranscribeResponse(ApiModel):
+    transcript: str
+    language: str
+    model: str
+    duration_seconds: float = Field(ge=0)

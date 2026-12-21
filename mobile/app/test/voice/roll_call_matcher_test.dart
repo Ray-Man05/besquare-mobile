@@ -20,6 +20,25 @@ void main() {
     expect(result.ambiguousNames, isEmpty);
   });
 
+  test('tolerates split or joined words from speech recognition', () {
+    final split = matcher().match('Salmane El Ouzi présent');
+    expect(split.matches['e1']?.reply, VoiceReply.present);
+
+    final joined = matcher().match('Walid Idrissi Lab khati présent');
+    expect(joined.matches['e3']?.reply, VoiceReply.present);
+
+    final typo = matcher().match('Mohamed Anis Hach présent');
+    expect(typo.matches['e2']?.reply, VoiceReply.present);
+
+    final filler = matcher().match('Salmane euh Elouzi présent');
+    expect(filler.matches['e1']?.reply, VoiceReply.present);
+  });
+
+  test('matches a called name without reply as heard but unconfirmed', () {
+    final result = matcher().match('Salmane El Ouzi');
+    expect(result.matches['e1']?.reply, VoiceReply.none);
+  });
+
   test('normalizes accents, punctuation and case', () {
     final result = matcher().match('Élève : Salmane Elouzi, PRÉSENT !');
 

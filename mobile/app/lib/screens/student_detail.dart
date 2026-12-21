@@ -1,12 +1,16 @@
 library;
 
 /// Figure 5.3 — Détails d'un étudiant avec statistiques, méthodes et historique.
+import 'dart:isolate';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../models/presence.dart';
 import '../models/user.dart';
+import '../face/on_device_face_engine.dart';
 import '../services/ai_service_client.dart';
 import '../services/ai_service_config.dart';
 import '../services/ai_service_models.dart';
@@ -16,6 +20,32 @@ import '../widgets/app_icons.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/ui.dart';
+
+/// Calcule les empreintes d'inscription dans un isolate de fond.
+///
+/// Fonction top-level volontairement : une closure créée dans une méthode
+/// `State` capture `this` (State → BuildContext → RenderObject), ce qui est
+/// interdit dans un message d'isolate (« Illegal argument in isolate message »).
+Future<List<List<double>>> _computeEnrollmentEmbeddings({
+  required List<Uint8List> images,
+  required String yunetPath,
+  required String sfacePath,
+}) {
+  return Isolate.run(() async {
+    final engine = OnDeviceFaceEngine();
+    try {
+      await engine.initWithModelFiles(yunetPath, sfacePath);
+      final result = <List<double>>[];
+      for (final image in images) {
+        final embedding = await engine.embedSingleFace(image);
+        if (embedding != null) result.add(embedding);
+      }
+      return result;
+    } finally {
+      engine.dispose();
+    }
+  });
+}
 
 class StudentDetail extends StatelessWidget {
   final User etudiant;
@@ -370,24 +400,35 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
         });
         return;
       }
-      final result = await client.enroll(
+      // Calcul YuNet/SFace hors isolate UI pour ne pas figer l'application.
+      final modelFiles = await OnDeviceFaceEngine.ensureModelFiles();
+      final embeddings = await _computeEnrollmentEmbeddings(
+        images: images,
+        yunetPath: modelFiles.$1,
+        sfacePath: modelFiles.$2,
+      );
+      if (!mounted) return;
+      final rejected = images.length - embeddings.length;
+      if (embeddings.length < 2) {
+        setState(() {
+          _busy = false;
+          _error =
+              'Au moins 2 photos avec un seul visage net sont nécessaires.';
+        });
+        return;
+      }
+      final result = await client.enrollEmbeddings(
         studentId: widget.student.id,
         consentVersion: 'v1',
-        images: images,
+        modelVersion: OnDeviceFaceEngine.modelVersion,
+        embeddings: embeddings,
       );
       if (!mounted) return;
       setState(() => _busy = false);
-      final reasons = result.items
-          .where((i) => !i.ok)
-          .expand((i) => i.reasons)
-          .toSet()
-          .join(', ');
       final msg = result.accepted > 0
           ? '${result.accepted} photo(s) acceptée(s)'
-              '${result.rejected > 0 ? ', ${result.rejected} rejetée(s)'
-                  '${reasons.isEmpty ? '' : ' ($reasons)'}' : ''}.'
-          : 'Aucune photo utilisable'
-              '${reasons.isEmpty ? '' : ' ($reasons)'}.';
+              '${rejected > 0 ? ', $rejected rejetée(s)' : ''}.'
+          : 'Aucune photo utilisable.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       await _refreshStatus();
     } catch (e) {

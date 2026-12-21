@@ -1,12 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import cv2
 import numpy as np
 
 from app.face.engine import FaceEngineError
 from app.face.types import Box
+from app.voice.transcriber import VoiceTranscript
 
 EMBEDDING_SIZE = 128
 
@@ -117,3 +118,26 @@ class FakeEngine:
         if self.vectors and tag in self.vectors:
             return np.asarray(self.vectors[tag], dtype=np.float32)
         return vector_for(tag)
+
+
+@dataclass
+class FakeTranscriber:
+    transcript: str = "Salmane Elouzi présent"
+    language: str = "fr"
+    model: str = "faster-whisper-small"
+    duration_seconds: float = 1.0
+    error: Exception | None = None
+    calls: list[tuple[bytes, list[str]]] = field(default_factory=list)
+
+    def transcribe(
+        self, audio_bytes: bytes, roster_names: list[str]
+    ) -> VoiceTranscript:
+        self.calls.append((audio_bytes, list(roster_names)))
+        if self.error is not None:
+            raise self.error
+        return VoiceTranscript(
+            text=self.transcript,
+            language=self.language,
+            model=self.model,
+            duration_seconds=self.duration_seconds,
+        )
