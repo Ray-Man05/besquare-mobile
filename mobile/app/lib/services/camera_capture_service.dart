@@ -111,6 +111,34 @@ class CameraCaptureService {
     }
   }
 
+  /// Enregistre une vidéo et retourne son chemin local (sans lire son contenu).
+  /// L'appelant doit supprimer le fichier après extraction des cadres.
+  Future<String?> pickVideoFile({int? maxDurationSeconds}) async {
+    try {
+      final XFile? video = await _picker.pickVideo(
+        source: ImageSource.camera,
+        maxDuration: maxDurationSeconds == null
+            ? null
+            : Duration(seconds: maxDurationSeconds),
+      );
+      return video?.path;
+    } catch (e) {
+      throw CameraCaptureException(
+        'Echec de l\'enregistrement vidéo : $e',
+      );
+    }
+  }
+
+  /// Supprime un fichier vidéo temporaire du cache.
+  Future<void> deleteVideoFile(String path) async {
+    try {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    } catch (_) {
+      // Le nettoyage du cache ne doit pas masquer le résultat.
+    }
+  }
+
   /// Enregistre une vidéo depuis l'appareil photo.
   ///
   /// Retourne les octets de la vidéo, ou null si l'utilisateur annule.

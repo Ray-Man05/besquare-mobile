@@ -3,10 +3,12 @@ info:
   title: Smart Absence AI Service
   version: 0.1.0
   description: >
-    Face enrollment and classroom recognition service for the Smart Absence
-    Management project. The service stores 128-D embeddings only, never raw
-    images, and returns candidates/proposals that a teacher must validate.
-    It does not write attendance and never returns embeddings.
+    Face enrollment/recognition and local voice transcription service for the
+    Smart Absence Management project. The service stores 128-D face embeddings
+    only, never raw images; voice clips are transcribed in memory by local
+    faster-whisper and never stored. It returns candidates/proposals and
+    transcripts that a teacher must validate; it does not write attendance and
+    never returns face embeddings.
 servers:
   - url: http://localhost:8000
     description: Local development
@@ -15,6 +17,7 @@ servers:
 tags:
   - name: system
   - name: face
+  - name: voice
 
 paths:
   /health:
@@ -250,6 +253,101 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
 
+  /face/enroll-embeddings:
+    post:
+      tags: [face]
+      operationId: enrollFaceEmbeddings
+      summary: Enroll one student from on-device face embeddings
+      description: >
+        Stores 1-5 precomputed 128-D face embeddings sent by the phone. No
+        images or video are accepted or stored; at least two embeddings are
+        required. Replaces the student's previous templates (any model version).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmbeddingEnrollRequest"
+      responses:
+        "200":
+          description: Enrollment stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollResponse"
+        "400":
+          description: Invalid studentId or embedding vector
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid API key when one is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Too many embeddings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Fewer than two usable embeddings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /face/scan-embeddings:
+    post:
+      tags: [face]
+      operationId: scanClassroomEmbeddings
+      summary: Recognize students from on-device face embeddings
+      description: >
+        Matches 128-D embeddings computed on the phone against templates from
+        the supplied roster and modelVersion only, using cosine similarity. No
+        raw images or video are received. Returns detections and proposals; the
+        teacher must still confirm before attendance is written.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmbeddingScanRequest"
+      responses:
+        "200":
+          description: Scan processed. Empty proposals means no confident match, not an error.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScanResponse"
+        "400":
+          description: Invalid roster, missing frames or invalid embedding
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid API key when one is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Too many frames, faces or roster entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Malformed JSON body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /face/{studentId}:
     parameters:
       - name: studentId
@@ -290,6 +388,68 @@ paths:
                 $ref: "#/components/schemas/DeleteResponse"
         "401":
           description: Invalid API key when one is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /voice/transcribe:
+    post:
+      tags: [voice]
+      operationId: transcribeVoice
+      summary: Transcribe a short voice clip with the local roster prompt
+      description: >
+        Local faster-whisper transcription for voice roll call. Audio is
+        processed in memory and never stored; the transcript is returned to
+        the app for roster matching and teacher validation.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [audio, rosterNames]
+              properties:
+                audio:
+                  type: string
+                  format: binary
+                rosterNames:
+                  type: string
+                  description: JSON array of session roster full names used as Whisper initial prompt.
+      responses:
+        "200":
+          description: Transcript produced
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceTranscribeResponse"
+        "400":
+          description: Invalid roster or audio format
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid API key when one is configured
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "413":
+          description: Audio too large or too long
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          description: Missing multipart field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: Local voice model unavailable
           content:
             application/json:
               schema:
@@ -545,6 +705,97 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Proposal"
+
+    EmbeddingEnrollRequest:
+      type: object
+      additionalProperties: false
+      required: [studentId, consentVersion, modelVersion, embeddings]
+      properties:
+        studentId:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: Firebase uid. Never a name or email.
+        consentVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+        modelVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+        embeddings:
+          type: array
+          items:
+            type: array
+            items:
+              type: number
+
+    ScanEmbeddingFace:
+      type: object
+      additionalProperties: false
+      required: [box, embedding]
+      properties:
+        box:
+          $ref: "#/components/schemas/Box"
+        embedding:
+          type: array
+          items:
+            type: number
+
+    ScanEmbeddingFrame:
+      type: object
+      additionalProperties: false
+      required: [frameIndex, faces]
+      properties:
+        frameIndex:
+          type: integer
+          minimum: 0
+        faces:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScanEmbeddingFace"
+
+    EmbeddingScanRequest:
+      type: object
+      additionalProperties: false
+      required: [sessionId, classId, studentIds, modelVersion, frames]
+      properties:
+        sessionId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        classId:
+          type: string
+          minLength: 1
+          maxLength: 128
+        studentIds:
+          type: array
+          items:
+            type: string
+        modelVersion:
+          type: string
+          minLength: 1
+          maxLength: 64
+        frames:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScanEmbeddingFrame"
+
+    VoiceTranscribeResponse:
+      type: object
+      additionalProperties: false
+      required: [transcript, language, model, durationSeconds]
+      properties:
+        transcript:
+          type: string
+        language:
+          type: string
+        model:
+          type: string
+        durationSeconds:
+          type: number
+          minimum: 0
 
     ErrorResponse:
       type: object

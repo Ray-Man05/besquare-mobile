@@ -68,6 +68,39 @@ class HealthResponse {
       uptimeSeconds.hashCode;
 }
 
+/// Réponse POST /voice/transcribe (transcription locale Whisper).
+class VoiceTranscriptionResponse {
+  final String transcript;
+  final String language;
+  final String model;
+  final double durationSeconds;
+
+  const VoiceTranscriptionResponse({
+    required this.transcript,
+    required this.language,
+    required this.model,
+    required this.durationSeconds,
+  });
+
+  factory VoiceTranscriptionResponse.fromMap(Map<String, dynamic> map) {
+    return VoiceTranscriptionResponse(
+      transcript: map['transcript'] as String,
+      language: map['language'] as String,
+      model: map['model'] as String,
+      durationSeconds: (map['durationSeconds'] as num).toDouble(),
+    );
+  }
+
+  Map<String, dynamic> toMap() {
+    return {
+      'transcript': transcript,
+      'language': language,
+      'model': model,
+      'durationSeconds': durationSeconds,
+    };
+  }
+}
+
 /// Un candidat de reconnaissance pour un visage détecté.
 class Candidate {
   final String studentId;
@@ -661,6 +694,33 @@ class DeleteResponse {
   @override
   int get hashCode =>
       studentId.hashCode ^ deleted.hashCode ^ auditId.hashCode;
+}
+
+/// Visage détecté sur l'appareil : boîte + empreinte 128-D à envoyer au service.
+class ScanEmbeddingFace {
+  final Box box;
+  final List<double> embedding;
+
+  const ScanEmbeddingFace({required this.box, required this.embedding});
+
+  Map<String, dynamic> toMap() {
+    return {'box': box.toMap(), 'embedding': embedding};
+  }
+}
+
+/// Cadre échantillonné sur l'appareil avec les visages détectés.
+class ScanEmbeddingFrame {
+  final int frameIndex;
+  final List<ScanEmbeddingFace> faces;
+
+  const ScanEmbeddingFrame({required this.frameIndex, required this.faces});
+
+  Map<String, dynamic> toMap() {
+    return {
+      'frameIndex': frameIndex,
+      'faces': faces.map((face) => face.toMap()).toList(),
+    };
+  }
 }
 
 /// Helper pour comparer deux listes.

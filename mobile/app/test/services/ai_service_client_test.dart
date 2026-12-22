@@ -331,5 +331,258 @@ void main() {
         throwsArgumentError,
       );
     });
+
+    test('enrollEmbeddings sends JSON embeddings without images', () async {
+      final client = AiServiceClient(
+        baseUrl: 'http://192.168.110.249:8000',
+        httpClient: _MockClient((request) async {
+          expect(request.url.path, '/face/enroll-embeddings');
+          final httpRequest = request as http.Request;
+          final contentType =
+              httpRequest.headers['content-type'] ??
+              httpRequest.headers['Content-Type'];
+          expect(contentType, contains('application/json'));
+          final body = jsonDecode(httpRequest.body) as Map<String, dynamic>;
+          expect(body['studentId'], 'e1');
+          expect(body['consentVersion'], 'v1');
+          expect(body['modelVersion'], 'sface-v1');
+          expect(body['embeddings'], [
+            [1.0, 0.0, 0.0],
+            [0.9, 0.1, 0.0],
+          ]);
+          expect(body.containsKey('images'), isFalse);
+          return http.Response(
+            jsonEncode({
+              'studentId': 'e1',
+              'accepted': 2,
+              'rejected': 0,
+              'templateCount': 2,
+              'modelVersion': 'sface-v1',
+              'consentVersion': 'v1',
+              'items': [],
+            }),
+            200,
+          );
+        }),
+      );
+
+      final result = await client.enrollEmbeddings(
+        studentId: 'e1',
+        consentVersion: 'v1',
+        modelVersion: 'sface-v1',
+        embeddings: [
+          [1.0, 0.0, 0.0],
+          [0.9, 0.1, 0.0],
+        ],
+      );
+
+      expect(result.templateCount, 2);
+    });
+
+    test('scanEmbeddings sends frames with boxes and embeddings', () async {
+      final client = AiServiceClient(
+        baseUrl: 'http://192.168.110.249:8000',
+        httpClient: _MockClient((request) async {
+          expect(request.url.path, '/face/scan-embeddings');
+          final body =
+              jsonDecode((request as http.Request).body)
+                  as Map<String, dynamic>;
+          expect(body['sessionId'], 's1');
+          expect(body['classId'], 'cl1');
+          expect(body['studentIds'], ['e1']);
+          expect(body['modelVersion'], 'sface-v1');
+          final frames = body['frames'] as List;
+          expect(frames.length, 1);
+          final frame = frames.first as Map<String, dynamic>;
+          expect(frame['frameIndex'], 0);
+          final face = (frame['faces'] as List).first as Map<String, dynamic>;
+          expect(face['box'], {
+            'top': 10,
+            'right': 90,
+            'bottom': 90,
+            'left': 10,
+          });
+          expect(face['embedding'], [1.0, 0.0]);
+          return http.Response(
+            jsonEncode({
+              'requestId': 'req-emb',
+              'modelVersion': 'sface-v1',
+              'framesReceived': 1,
+              'framesProcessed': 1,
+              'framesRejected': [],
+              'detections': [],
+              'proposals': [
+                {
+                  'studentId': 'e1',
+                  'bestDistance': 0.0,
+                  'bestScore': 1.0,
+                  'hits': 2,
+                  'framesProcessed': 1,
+                  'margin': 1.0,
+                  'accepted': true,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+
+      final result = await client.scanEmbeddings(
+        sessionId: 's1',
+        classId: 'cl1',
+        studentIds: ['e1'],
+        modelVersion: 'sface-v1',
+        frames: [
+          ScanEmbeddingFrame(
+            frameIndex: 0,
+            faces: [
+              ScanEmbeddingFace(
+                box: const Box(top: 10, right: 90, bottom: 90, left: 10),
+                embedding: const [1.0, 0.0],
+              ),
+            ],
+          ),
+        ],
+      );
+
+      expect(result.proposals.first.studentId, 'e1');
+      expect(result.proposals.first.accepted, isTrue);
+    });
+
+    test('embedding methods validate empty inputs', () {
+      final client = AiServiceClient(baseUrl: 'http://192.168.110.249:8000');
+      expect(
+        () => client.enrollEmbeddings(
+          studentId: 'e1',
+          consentVersion: 'v1',
+          modelVersion: 'sface-v1',
+          embeddings: [],
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => client.scanEmbeddings(
+          sessionId: 's1',
+          classId: 'cl1',
+          studentIds: ['e1'],
+          modelVersion: 'sface-v1',
+          frames: [],
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => client.scanEmbeddings(
+          sessionId: 's1',
+          classId: 'cl1',
+          studentIds: [],
+          modelVersion: 'sface-v1',
+          frames: [
+            ScanEmbeddingFrame(frameIndex: 0, faces: []),
+          ],
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('VoiceTranscriptionResponse.fromMap parses correctly', () {
+      final result = VoiceTranscriptionResponse.fromMap({
+        'transcript': 'Salmane Elouzi présent',
+        'language': 'fr',
+        'model': 'faster-whisper-small',
+        'durationSeconds': 1.25,
+      });
+
+      expect(result.transcript, 'Salmane Elouzi présent');
+      expect(result.language, 'fr');
+      expect(result.model, 'faster-whisper-small');
+      expect(result.durationSeconds, 1.25);
+    });
+
+    test('transcribeVoice sends multipart audio and rosterNames', () async {
+      final audio = Uint8List.fromList([1, 2, 3, 4]);
+      var called = false;
+      final client = AiServiceClient(
+        baseUrl: 'http://10.0.2.2:8000',
+        httpClient: _MockClient((request) async {
+          called = true;
+          expect(request.url.path, '/voice/transcribe');
+          final multipart = request as http.MultipartRequest;
+          expect(
+            multipart.fields['rosterNames'],
+            '["Salmane Elouzi","Walid Idrissi Labkhati"]',
+          );
+          expect(multipart.files.length, 1);
+          expect(multipart.files.single.field, 'audio');
+          expect(multipart.files.single.filename, 'voice.wav');
+          expect(await multipart.files.single.finalize().toBytes(), audio);
+          return http.Response(
+            jsonEncode({
+              'transcript': 'Salmane Elouzi présent',
+              'language': 'fr',
+              'model': 'faster-whisper-small',
+              'durationSeconds': 1.2,
+            }),
+            200,
+          );
+        }),
+      );
+
+      final result = await client.transcribeVoice(
+        wavBytes: audio,
+        rosterNames: const ['Salmane Elouzi', 'Walid Idrissi Labkhati'],
+      );
+
+      expect(called, isTrue);
+      expect(result.transcript, 'Salmane Elouzi présent');
+      expect(result.model, 'faster-whisper-small');
+      expect(result.durationSeconds, 1.2);
+    });
+
+    test('transcribeVoice maps 413/503/401 API errors to AiServiceException', () async {
+      for (final entry in [
+        (413, 'AUDIO_TOO_LONG'),
+        (503, 'VOICE_UNAVAILABLE'),
+        (401, 'UNAUTHORIZED'),
+      ]) {
+        final client = AiServiceClient(
+          baseUrl: 'http://10.0.2.2:8000',
+          httpClient: _MockClient(
+            (request) async => http.Response(
+              jsonEncode({'detail': 'error', 'code': entry.$2}),
+              entry.$1,
+            ),
+          ),
+        );
+
+        await expectLater(
+          client.transcribeVoice(
+            wavBytes: Uint8List.fromList([1, 2]),
+            rosterNames: const ['Salmane Elouzi'],
+          ),
+          throwsA(
+            isA<AiServiceException>().having((e) => e.code, 'code', entry.$2),
+          ),
+        );
+      }
+    });
+
+    test('transcribeVoice validates empty audio or roster', () {
+      final client = AiServiceClient(baseUrl: 'http://10.0.2.2:8000');
+      expect(
+        () => client.transcribeVoice(
+          wavBytes: Uint8List(0),
+          rosterNames: const ['Salmane Elouzi'],
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        () => client.transcribeVoice(
+          wavBytes: Uint8List.fromList([1, 2]),
+          rosterNames: const [],
+        ),
+        throwsArgumentError,
+      );
+    });
   });
 }

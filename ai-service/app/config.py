@@ -53,6 +53,22 @@ class Settings:
     max_video_duration_sec: float = 30.0
     video_sample_max: int = 8
 
+    # On-device embedding scan (SFace / MobileFaceNet, cosine similarity).
+    embedding_dim: int = 128
+    sface_cosine_min: float = 0.363
+    max_faces_per_frame: int = 30
+
+    # Voice roll call (local faster-whisper on CPU).
+    voice_model: str = "small"
+    voice_compute_type: str = "int8"
+    voice_cpu_threads: int = 8
+    voice_language: str = "fr"
+    # Keep under Starlette's 1 MiB multipart spool threshold (no temp file).
+    voice_max_bytes: int = 1_000_000
+    voice_max_seconds: float = 30.0
+    voice_max_roster: int = 200
+    voice_download_root: Path | None = None
+
     # Runtime.
     db_path: Path = field(default_factory=_default_db_path)
     api_key: str | None = None
@@ -100,6 +116,35 @@ class Settings:
                 "AI_MAX_VIDEO_DURATION_SEC", cls.max_video_duration_sec
             ),
             video_sample_max=_env_int("AI_FRAME_SAMPLE_MAX", cls.video_sample_max),
+            sface_cosine_min=_env_float(
+                "AI_SFACE_COSINE_MIN", cls.sface_cosine_min
+            ),
+            embedding_dim=_env_int("AI_EMBEDDING_DIM", cls.embedding_dim),
+            max_faces_per_frame=_env_int(
+                "AI_MAX_FACES_PER_FRAME", cls.max_faces_per_frame
+            ),
+            voice_model=os.getenv("AI_VOICE_MODEL", cls.voice_model),
+            voice_compute_type=os.getenv(
+                "AI_VOICE_COMPUTE_TYPE", cls.voice_compute_type
+            ),
+            voice_cpu_threads=_env_int(
+                "AI_VOICE_CPU_THREADS", cls.voice_cpu_threads
+            ),
+            voice_language=os.getenv("AI_VOICE_LANGUAGE", cls.voice_language),
+            voice_max_bytes=_env_int(
+                "AI_VOICE_MAX_BYTES", cls.voice_max_bytes
+            ),
+            voice_max_seconds=_env_float(
+                "AI_VOICE_MAX_SECONDS", cls.voice_max_seconds
+            ),
+            voice_max_roster=_env_int(
+                "AI_VOICE_MAX_ROSTER", cls.voice_max_roster
+            ),
+            voice_download_root=(
+                Path(root)
+                if (root := os.getenv("AI_VOICE_DOWNLOAD_ROOT"))
+                else None
+            ),
             db_path=Path(os.getenv("AI_DB_PATH", str(_default_db_path()))),
             api_key=os.getenv("AI_API_KEY") or None,
             cors_origins=cors_origins or ("*",),

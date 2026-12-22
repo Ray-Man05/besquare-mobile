@@ -1,11 +1,14 @@
 library;
 
 /// Figure 5.5 — Détails d'une séance : pointage manuel, IA faciale, STT vocal, QR code et fermeture.
+import 'dart:isolate';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../face/on_device_face_engine.dart';
 import '../models/presence.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
@@ -14,6 +17,7 @@ import '../services/ai_service_client.dart';
 import '../services/ai_service_config.dart';
 import '../services/ai_service_models.dart';
 import '../services/camera_capture_service.dart';
+import '../services/video_frame_extractor.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
@@ -33,6 +37,30 @@ const _h20 = EdgeInsets.symmetric(horizontal: 20);
 
 /// Phase du flux de scan facial dans le bottom sheet.
 enum _ScanPhase { capture, scanning, results }
+
+/// Calcule les empreintes des cadres dans un isolate de fond.
+///
+/// Top-level pour ne capturer ni `this` ni le `BuildContext` du State
+/// (objets non envoyables dans un message d'isolate).
+Future<List<ScanEmbeddingFrame>> _embedFrames(List<Uint8List> frames) async {
+  // Calcul YuNet/SFace hors isolate UI : 8 frames peuvent prendre > 5 s
+  // sur un téléphone d'entrée de gamme, ce qui provoquait un ANR.
+  final modelFiles = await OnDeviceFaceEngine.ensureModelFiles();
+  return Isolate.run(() async {
+    final engine = OnDeviceFaceEngine();
+    try {
+      await engine.initWithModelFiles(modelFiles.$1, modelFiles.$2);
+      final result = <ScanEmbeddingFrame>[];
+      for (var i = 0; i < frames.length; i++) {
+        final faces = await engine.detectAndEmbed(frames[i]);
+        result.add(ScanEmbeddingFrame(frameIndex: i, faces: faces));
+      }
+      return result;
+    } finally {
+      engine.dispose();
+    }
+  });
+}
 
 class SessionDetails extends StatefulWidget {
   final Seance seance;
@@ -821,36 +849,53 @@ class _SessionDetailsState extends State<SessionDetails> {
                                             error = null;
                                           });
                                           try {
-                                            final videoBytes =
-                                                await captureService
-                                                    .captureVideo(
+                                            final videoPath = await captureService
+                                                .pickVideoFile(
                                               maxDurationSeconds: 30,
                                             );
                                             if (!ctx.mounted) return;
-                                            if (videoBytes == null) {
+                                            if (videoPath == null) {
                                               setSheetState(() {
                                                 phase = _ScanPhase.capture;
                                                 isLoading = false;
                                               });
                                               return;
                                             }
-                                            if (videoBytes.isEmpty) {
+                                            List<Uint8List> frames;
+                                            try {
+                                              frames = await VideoFrameExtractor()
+                                                  .extractFrames(
+                                                path: videoPath,
+                                                maxFrames: 8,
+                                              );
+                                            } finally {
+                                              await captureService
+                                                  .deleteVideoFile(videoPath);
+                                            }
+                                            if (!ctx.mounted) return;
+                                            if (frames.isEmpty) {
                                               setSheetState(() {
                                                 phase = _ScanPhase.capture;
                                                 isLoading = false;
                                                 error =
-                                                    'Aucune vidéo enregistrée.';
+                                                    'Aucune image extraite de la vidéo.';
                                               });
                                               return;
                                             }
+                                            final embeddingFrames =
+                                                await _embedFrames(frames);
+                                            if (!ctx.mounted) return;
                                             final roster = optedInStudents
                                                 .map((s) => s.id)
                                                 .toList();
-                                            scanResult = await client.scanVideo(
+                                            scanResult = await client
+                                                .scanEmbeddings(
                                               sessionId: seance.id,
                                               classId: seance.classeId,
                                               studentIds: roster,
-                                              videoBytes: videoBytes,
+                                              modelVersion:
+                                                  OnDeviceFaceEngine.modelVersion,
+                                              frames: embeddingFrames,
                                             );
                                             if (!ctx.mounted) return;
                                             // Pré-sélectionner les propositions acceptées
@@ -913,14 +958,22 @@ class _SessionDetailsState extends State<SessionDetails> {
                                               });
                                               return;
                                             }
+                                            final embeddingFrames =
+                                                await _embedFrames(
+                                              capturedFrames,
+                                            );
+                                            if (!ctx.mounted) return;
                                             final roster = optedInStudents
                                                 .map((s) => s.id)
                                                 .toList();
-                                            scanResult = await client.scan(
+                                            scanResult = await client
+                                                .scanEmbeddings(
                                               sessionId: seance.id,
                                               classId: seance.classeId,
                                               studentIds: roster,
-                                              frames: capturedFrames,
+                                              modelVersion:
+                                                  OnDeviceFaceEngine.modelVersion,
+                                              frames: embeddingFrames,
                                             );
                                             if (!ctx.mounted) return;
                                             // Pré-sélectionner les propositions acceptées
@@ -1073,7 +1126,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                                 seanceId: seance.id,
                                 validatedStudentScores: validated,
                                 methode: 'face',
-                                modelVersion: 'face_recognition-v1',
+                                modelVersion: OnDeviceFaceEngine.modelVersion,
                               ),
                             );
                             if (!mounted) return;
