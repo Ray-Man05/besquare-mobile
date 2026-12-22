@@ -49,6 +49,18 @@ def validate_frame_count(count: int, settings: Settings) -> None:
         )
 
 
+def check_video_bytes(data: bytes, max_bytes: int) -> None:
+    """Validate an uploaded video before decoding it."""
+    if not data:
+        raise ApiError(400, "EMPTY_VIDEO", "video is empty")
+    if len(data) > max_bytes:
+        raise ApiError(
+            413,
+            "PAYLOAD_TOO_LARGE",
+            f"video exceeds the {max_bytes} byte limit",
+        )
+
+
 def parse_student_ids(raw: str, max_students: int) -> list[str]:
     """Parse the JSON-encoded roster from the multipart form field."""
     try:

@@ -74,6 +74,7 @@ The contract is `multipart/form-data` in and camelCase JSON out, so
 |---|---|---|
 | `POST /face/enroll` | `studentId`, `consentVersion` | `images` (1–5) |
 | `POST /face/scan` | `sessionId`, `classId`, `studentIds` (JSON array) | `frames` (1–8) |
+| `POST /face/scan-video` | `sessionId`, `classId`, `studentIds` (JSON array) | `video` (1 short video) |
 | `GET /face/{studentId}` | — | — |
 | `DELETE /face/{studentId}` | — | — |
 | `GET /health` | — | — |
@@ -82,7 +83,9 @@ Rules that matter on the client side:
 
 - `studentId` is the **Firebase uid**. Never send names, emails, or matricules.
 - `studentIds` is a JSON-encoded array string, bounded by `AI_MAX_ROSTER`.
-- Send **sampled JPEG frames**, not video. 8 frames are enough; more are rejected.
+- Send **sampled JPEG frames** (up to 8) or one **short video** (≤ 30 s by
+  default) to `/face/scan-video`, which samples up to 8 frames and deletes the
+  temporary video file immediately after decoding.
 - Call `/face/scan` with the session roster only, then let the teacher confirm.
   Persist attendance (with `methode: "face"`, `checkedByHuman: true`) in
   Firestore from the app.
@@ -166,6 +169,9 @@ Every value can be set through the environment (see `.env.example`).
 | `AI_BRIGHTNESS_MIN` / `AI_BRIGHTNESS_MAX` | `0.15` / `0.95` | Enrollment brightness window |
 | `AI_FRAME_BRIGHTNESS_MIN` / `AI_FRAME_BRIGHTNESS_MAX` | `0.08` / `0.98` | Scan frame brightness window |
 | `AI_MIN_FRAME_SIDE` | `64` | Min frame side in pixels |
+| `AI_MAX_VIDEO_BYTES` | `52428800` | Max bytes per uploaded video (50 MB) |
+| `AI_MAX_VIDEO_DURATION_SEC` | `30` | Max video duration in seconds |
+| `AI_FRAME_SAMPLE_MAX` | `8` | Frames sampled from a video |
 
 ## Layout
 
@@ -182,6 +188,7 @@ app/
     pipeline.py      enrollment and per-frame detection
     matching.py      distance, top-k, proposal aggregation
     uploads.py       upload/roster validation
+    video.py         video decode + frame sampling
     types.py         plain dataclasses
   store/sqlite_store.py  embeddings + audit events
 tests/

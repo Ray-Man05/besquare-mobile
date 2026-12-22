@@ -773,20 +773,20 @@ class _SessionDetailsState extends State<SessionDetails> {
                   child: ListView(
                     controller: scrollCtrl,
                     children: [
-                      // Phase 1 : Capture des frames
+                      // Phase 1 : Capture (vidéo recommandée, photos en secours)
                       if (phase == _ScanPhase.capture) ...[
                         const SizedBox(height: 16),
                         Center(
                           child: Column(
                             children: [
                               Icon(
-                                Icons.camera,
+                                Icons.videocam,
                                 size: 64,
                                 color: cPrimary(context),
                               ),
                               const SizedBox(height: 12),
                               const Text(
-                                'Capturer des frames de la classe',
+                                'Scanner la classe en vidéo',
                                 style: TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w600,
@@ -794,8 +794,9 @@ class _SessionDetailsState extends State<SessionDetails> {
                               ),
                               const SizedBox(height: 8),
                               const Text(
-                                'Prenez 1 à 8 photos de la classe pour '
-                                'détecter les visages.',
+                                'Enregistrez une seule vidéo en balayant la '
+                                'classe (30 s max). Le service IA extrait '
+                                'jusqu\'à 8 images pour reconnaître les visages.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 14,
@@ -815,11 +816,89 @@ class _SessionDetailsState extends State<SessionDetails> {
                                             error = null;
                                           });
                                           try {
+                                            final videoBytes =
+                                                await captureService
+                                                    .captureVideo(
+                                              maxDurationSeconds: 30,
+                                            );
+                                            if (!ctx.mounted) return;
+                                            if (videoBytes == null) {
+                                              setSheetState(() {
+                                                phase = _ScanPhase.capture;
+                                                isLoading = false;
+                                              });
+                                              return;
+                                            }
+                                            if (videoBytes.isEmpty) {
+                                              setSheetState(() {
+                                                phase = _ScanPhase.capture;
+                                                isLoading = false;
+                                                error =
+                                                    'Aucune vidéo enregistrée.';
+                                              });
+                                              return;
+                                            }
+                                            final roster = optedInStudents
+                                                .map((s) => s.id)
+                                                .toList();
+                                            scanResult = await client.scanVideo(
+                                              sessionId: seance.id,
+                                              classId: seance.classeId,
+                                              studentIds: roster,
+                                              videoBytes: videoBytes,
+                                            );
+                                            if (!ctx.mounted) return;
+                                            // Pré-sélectionner les propositions acceptées
+                                            final proposals =
+                                                scanResult?.proposals ?? [];
+                                            for (final p in proposals) {
+                                              selected[p.studentId] =
+                                                  p.accepted;
+                                            }
+                                            setSheetState(() {
+                                              phase = _ScanPhase.results;
+                                              isLoading = false;
+                                            });
+                                          } catch (e) {
+                                            if (!ctx.mounted) return;
+                                            setSheetState(() {
+                                              phase = _ScanPhase.capture;
+                                              isLoading = false;
+                                              error = e.toString();
+                                            });
+                                          }
+                                        },
+                                  icon: const Icon(Icons.videocam),
+                                  label: const Text('Enregistrer une vidéo'),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Ou capturez des photos à la place :',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: cInkSoft(context),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              SizedBox(
+                                width: double.infinity,
+                                child: OutlinedButton.icon(
+                                  onPressed: isLoading
+                                      ? null
+                                      : () async {
+                                          setSheetState(() {
+                                            phase = _ScanPhase.scanning;
+                                            isLoading = true;
+                                            error = null;
+                                          });
+                                          try {
                                             capturedFrames =
                                                 await captureService
                                                     .captureMultiple(
                                               count: 8,
                                             );
+                                            if (!ctx.mounted) return;
                                             if (capturedFrames.isEmpty) {
                                               setSheetState(() {
                                                 phase = _ScanPhase.capture;
@@ -838,8 +917,10 @@ class _SessionDetailsState extends State<SessionDetails> {
                                               studentIds: roster,
                                               frames: capturedFrames,
                                             );
+                                            if (!ctx.mounted) return;
                                             // Pré-sélectionner les propositions acceptées
-                                            final proposals = scanResult?.proposals ?? [];
+                                            final proposals =
+                                                scanResult?.proposals ?? [];
                                             for (final p in proposals) {
                                               selected[p.studentId] =
                                                   p.accepted;
@@ -849,6 +930,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                                               isLoading = false;
                                             });
                                           } catch (e) {
+                                            if (!ctx.mounted) return;
                                             setSheetState(() {
                                               phase = _ScanPhase.capture;
                                               isLoading = false;
@@ -857,7 +939,9 @@ class _SessionDetailsState extends State<SessionDetails> {
                                           }
                                         },
                                   icon: const Icon(Icons.camera_alt),
-                                  label: const Text('Capturer les frames'),
+                                  label: const Text(
+                                    'Capturer des frames (photos)',
+                                  ),
                                 ),
                               ),
                               if (error != null) ...[
@@ -997,7 +1081,10 @@ class _SessionDetailsState extends State<SessionDetails> {
                               ),
                             );
                           } catch (e) {
-                            setSheetState(() => isLoading = false);
+                            if (ctx.mounted) {
+                              setSheetState(() => isLoading = false);
+                            }
+                            if (!mounted) return;
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
