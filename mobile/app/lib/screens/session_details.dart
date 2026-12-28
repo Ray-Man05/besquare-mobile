@@ -205,15 +205,6 @@ class _SessionDetailsState extends State<SessionDetails> {
                       onPressed: () => _showQrDialog(state, seance, students),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: _ToolButton(
-                      icon: Icons.picture_as_pdf_outlined,
-                      label: 'PDF',
-                      onPressed: () =>
-                          _exportPdf(state, seance, classe, students, presenceOf),
-                    ),
-                  ),
                 ],
               ),
             ),
