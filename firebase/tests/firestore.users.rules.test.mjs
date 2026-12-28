@@ -402,4 +402,14 @@ describe('les autres collections ne changent pas de comportement', () => {
     await assertFails(getDoc(doc(as('stu-cl1-a'), 'attendance', 's1_stu-cl1-b')));
     await assertSucceeds(getDoc(doc(as('prof-cl2'), 'attendance', 's1_stu-cl1-b')));
   });
+
+  it('un étudiant ne réclame que sur une séance qui existe', async () => {
+    await asServer((db) => setDoc(doc(db, 'sessions', 's1'), { classeId: CL1, profId: 'prof-cl1', statut: 'fermee' }));
+    const claim = (seanceId, extra = {}) =>
+      setDoc(doc(as('stu-cl1-a'), 'complaints', 'r1'), { etudiantId: 'stu-cl1-a', seanceId, statut: 'pending', ...extra });
+    await assertFails(claim('seance-fantome'));
+    await assertFails(claim('s1', { statut: 'accepted' }));
+    await assertFails(claim('s1', { etudiantId: 'stu-cl1-b' }));
+    await assertSucceeds(claim('s1'));
+  });
 });

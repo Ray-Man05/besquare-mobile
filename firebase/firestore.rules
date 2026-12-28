@@ -132,7 +132,8 @@ service cloud.firestore {
       allow read: if isStaff() || isSelf(resource.data.etudiantId);
       allow create: if isMember()
         && isSelf(request.resource.data.etudiantId)
-        && request.resource.data.statut == 'pending';
+        && request.resource.data.statut == 'pending'
+        && exists(/databases/$(database)/documents/sessions/$(request.resource.data.seanceId));
       // Décision de l'enseignant de la séance (ou de l'administration).
       allow update: if managesSession(session(resource.data.seanceId))
         && onlyChanges(['statut', 'reviewedBy', 'reviewedAt', 'reviewReason']);
