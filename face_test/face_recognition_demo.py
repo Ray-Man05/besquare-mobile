@@ -8,7 +8,6 @@ Controls while the camera window is focused:
     S  -> save a snapshot of the current annotated frame (debug)
 """
 
-import os
 import sys
 import time
 import pickle

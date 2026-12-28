@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+EMBEDDING_SIZE = 128
+
 
 @dataclass(frozen=True)
 class Box:

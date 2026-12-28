@@ -5,9 +5,7 @@ from typing import Protocol
 import cv2
 import numpy as np
 
-from app.face.types import Box
-
-EMBEDDING_SIZE = 128
+from app.face.types import EMBEDDING_SIZE, Box
 
 
 class FaceEngineError(RuntimeError):

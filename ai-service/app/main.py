@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import math
 import secrets
 import time
 from typing import Annotated
@@ -25,22 +24,14 @@ from app.errors import (
 from app.face.engine import DlibFaceEngine, FaceEngine
 from app.face.matching import aggregate_proposals, match_embedding_cosine
 from app.face.pipeline import build_detections, build_enrollments
-from app.face.types import Box, Detection
+from app.face.types import EMBEDDING_SIZE, Box, Detection
 from app.face.uploads import (
     check_image_bytes,
-    check_video_bytes,
     parse_student_ids,
     validate_enroll_count,
     validate_frame_count,
     validate_roster_list,
     validate_student_id,
-)
-from app.face.video import sample_video_frames
-from app.mappers import (
-    detection_to_model,
-    enroll_item_to_model,
-    proposal_to_model,
-    rejection_to_model,
 )
 from app.schemas import (
     DeleteResponse,
@@ -74,18 +65,20 @@ TAGS_METADATA = [
 API_KEY_HEADER = "X-API-Key"
 
 
-def _validated_embedding(values: list[float], dimension: int) -> np.ndarray:
-    if len(values) != dimension:
+def _validated_embedding(values: list[float]) -> np.ndarray:
+    if len(values) != EMBEDDING_SIZE:
         raise ApiError(
             400,
             "INVALID_EMBEDDING",
-            f"embedding must have {dimension} values, got {len(values)}",
+            f"embedding must have {EMBEDDING_SIZE} values, got {len(values)}",
         )
-    if not all(math.isfinite(float(value)) for value in values):
+    embedding = np.asarray(values, dtype=np.float32)
+    # Checked after the conversion: 1e39 is a finite float but overflows float32.
+    if not 0 < np.linalg.norm(embedding) < np.inf:
         raise ApiError(
-            400, "INVALID_EMBEDDING", "embedding values must be finite numbers"
+            400, "INVALID_EMBEDDING", "embedding must be finite and not all zeros"
         )
-    return np.asarray(values, dtype=np.float32)
+    return embedding
 
 
 def _camelize_body_schemas(schema: dict) -> dict:
@@ -357,7 +350,7 @@ def create_app(
             payloads.append(data)
 
         outcome = build_enrollments(payloads, state.engine, settings)
-        items = [enroll_item_to_model(item) for item in outcome.items]
+        items = [EnrollItem.model_validate(item) for item in outcome.items]
 
         if outcome.accepted < settings.min_enroll_accepted:
             raise ApiError(
@@ -422,7 +415,9 @@ def create_app(
             check_image_bytes(data, settings.max_frame_bytes, index)
             payloads.append(data)
 
-        templates = state.store.get_templates(roster)
+        templates = state.store.get_templates(
+            roster, model_version=settings.model_version
+        )
         outcome = build_detections(payloads, templates, state.engine, settings)
         proposals = aggregate_proposals(
             outcome.detections, outcome.frames_processed, settings
@@ -433,67 +428,9 @@ def create_app(
             model_version=settings.model_version,
             frames_received=len(payloads),
             frames_processed=outcome.frames_processed,
-            frames_rejected=[
-                rejection_to_model(rejection) for rejection in outcome.rejections
-            ],
-            detections=[
-                detection_to_model(detection) for detection in outcome.detections
-            ],
-            proposals=[proposal_to_model(proposal) for proposal in proposals],
-        )
-
-    @app.post(
-        "/face/scan-video",
-        tags=["face"],
-        operation_id="scanClassroomVideo",
-        response_model=ScanResponse,
-        response_model_exclude_none=True,
-        responses={
-            400: {"model": ErrorResponse},
-            401: {"model": ErrorResponse},
-            413: {"model": ErrorResponse},
-            422: {"model": ErrorResponse},
-        },
-    )
-    async def scan_classroom_video(
-        request: Request,
-        session_id: Annotated[
-            str, Form(alias="sessionId", min_length=1, max_length=128)
-        ],
-        class_id: Annotated[str, Form(alias="classId", min_length=1, max_length=128)],
-        student_ids: Annotated[str, Form(alias="studentIds", min_length=2)],
-        video: Annotated[UploadFile, File()],
-        _: Annotated[None, Depends(require_api_key)],
-    ) -> ScanResponse:
-        state = request.app.state
-        roster = parse_student_ids(student_ids, settings.max_roster)
-        data = await video.read(settings.max_video_bytes + 1)
-        check_video_bytes(data, settings.max_video_bytes)
-        payloads = await run_in_threadpool(
-            sample_video_frames,
-            data,
-            max_frames=settings.video_sample_max,
-            max_duration_sec=settings.max_video_duration_sec,
-        )
-        templates = state.store.get_templates(roster)
-        outcome = await run_in_threadpool(
-            build_detections, payloads, templates, state.engine, settings
-        )
-        proposals = aggregate_proposals(
-            outcome.detections, outcome.frames_processed, settings
-        )
-        return ScanResponse(
-            request_id=request.state.request_id,
-            model_version=settings.model_version,
-            frames_received=len(payloads),
-            frames_processed=outcome.frames_processed,
-            frames_rejected=[
-                rejection_to_model(rejection) for rejection in outcome.rejections
-            ],
-            detections=[
-                detection_to_model(detection) for detection in outcome.detections
-            ],
-            proposals=[proposal_to_model(proposal) for proposal in proposals],
+            frames_rejected=outcome.rejections,
+            detections=outcome.detections,
+            proposals=proposals,
         )
 
     @app.post(
@@ -535,10 +472,7 @@ def create_app(
                 "TOO_MANY_EMBEDDINGS",
                 f"at most {settings.max_enroll_images} embeddings are allowed",
             )
-        embeddings = [
-            _validated_embedding(values, settings.embedding_dim)
-            for values in payload.embeddings
-        ]
+        embeddings = [_validated_embedding(values) for values in payload.embeddings]
         template_count = state.store.replace_templates(
             student_id=student_id,
             embeddings=embeddings,
@@ -600,9 +534,7 @@ def create_app(
                     f"at most {settings.max_faces_per_frame} faces per frame are allowed",
                 )
             for face in frame.faces:
-                embedding = _validated_embedding(
-                    face.embedding, settings.embedding_dim
-                )
+                embedding = _validated_embedding(face.embedding)
                 candidates = (
                     match_embedding_cosine(embedding, templates, settings.top_k)
                     if templates
@@ -633,8 +565,8 @@ def create_app(
             frames_received=len(payload.frames),
             frames_processed=len(payload.frames),
             frames_rejected=[],
-            detections=[detection_to_model(detection) for detection in detections],
-            proposals=[proposal_to_model(proposal) for proposal in proposals],
+            detections=detections,
+            proposals=proposals,
         )
 
     @app.get(

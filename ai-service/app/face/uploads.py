@@ -49,18 +49,6 @@ def validate_frame_count(count: int, settings: Settings) -> None:
         )
 
 
-def check_video_bytes(data: bytes, max_bytes: int) -> None:
-    """Validate an uploaded video before decoding it."""
-    if not data:
-        raise ApiError(400, "EMPTY_VIDEO", "video is empty")
-    if len(data) > max_bytes:
-        raise ApiError(
-            413,
-            "PAYLOAD_TOO_LARGE",
-            f"video exceeds the {max_bytes} byte limit",
-        )
-
-
 def parse_student_ids(raw: str, max_students: int) -> list[str]:
     """Parse the JSON-encoded roster from the multipart form field."""
     try:
@@ -75,38 +63,16 @@ def parse_student_ids(raw: str, max_students: int) -> list[str]:
             400, "INVALID_ROSTER", "studentIds must be a JSON array of strings"
         )
 
-    roster: list[str] = []
-    for value in parsed:
-        if not isinstance(value, str):
-            raise ApiError(
-                400, "INVALID_ROSTER", "studentIds must contain only strings"
-            )
-        student_id = value.strip()
-        if not student_id or len(student_id) > MAX_STUDENT_ID_LENGTH:
-            raise ApiError(
-                400,
-                "INVALID_ROSTER",
-                f"every studentId must be 1-{MAX_STUDENT_ID_LENGTH} characters",
-            )
-        if student_id not in roster:
-            roster.append(student_id)
-
-    if not roster:
-        raise ApiError(400, "INVALID_ROSTER", "studentIds must not be empty")
-    if len(roster) > max_students:
-        raise ApiError(
-            413,
-            "ROSTER_TOO_LARGE",
-            f"at most {max_students} students are allowed per scan",
-        )
-    return roster
+    if not all(isinstance(value, str) for value in parsed):
+        raise ApiError(400, "INVALID_ROSTER", "studentIds must contain only strings")
+    return validate_roster_list(parsed, max_students)
 
 
 def validate_roster_list(values: list[str], max_students: int) -> list[str]:
     """Validate a JSON roster already decoded to a list of strings."""
     roster: list[str] = []
     for value in values:
-        student_id = (value or "").strip()
+        student_id = value.strip()
         if not student_id or len(student_id) > MAX_STUDENT_ID_LENGTH:
             raise ApiError(
                 400,

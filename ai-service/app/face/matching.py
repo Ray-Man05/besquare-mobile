@@ -66,8 +66,6 @@ def match_embedding_cosine(
             cos = float(np.dot(query, candidate) / (q_norm * v_norm))
             if cos > best_cos:
                 best_cos = cos
-        if best_cos < -1.0:
-            continue
         score = max(0.0, min(1.0, best_cos))
         distance = max(0.0, 1.0 - best_cos)
         candidates.append(
