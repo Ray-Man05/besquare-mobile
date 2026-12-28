@@ -93,7 +93,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Tableau de bord Administrateur',
+                'Tableau de bord',
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w300,
@@ -102,21 +102,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 ),
               ),
               const SizedBox(height: 6),
-              Text.rich(
-                TextSpan(
-                  text: 'FST Marrakech · ',
-                  children: [
-                    TextSpan(
-                      text:
-                          '${state.seances.length} séances · ${state.classes.length} classes actives',
-                      style: const TextStyle(
-                        fontFamily: kMonoFont,
-                        fontSize: 12,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                  ],
-                ),
+              Text(
+                'FST Marrakech · ${pluralCount(state.seances.length, 'séance')} · '
+                '${pluralCount(state.classes.length, 'classe active', 'classes actives')}',
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -129,7 +117,6 @@ class _AdminDashboardState extends State<AdminDashboard> {
               heroRate(
                 rate: rate,
                 size: 80,
-                label: 'Taux de présence global',
                 meta: 'Présents et excusés · seuil 75%',
               ),
             ],
@@ -171,45 +158,51 @@ class _AdminDashboardState extends State<AdminDashboard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Consentement biométrique',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w300,
-                        color: cInk(context),
-                      ),
-                    ),
-                    Text(
-                      'Loi 09-08 · reconnaissance faciale',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w400,
-                        color: cInkSoft(context),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: '$consented/$totalStudents',
-                            style: const TextStyle(
-                              fontFamily: kMonoFont,
-                              fontSize: 11,
-                              letterSpacing: -0.2,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Consentement biométrique',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w300,
+                              color: cInk(context),
                             ),
                           ),
-                          const TextSpan(
-                            text: ' étudiants ont autorisé la reconnaissance faciale.',
+                        ),
+                        IconButton(
+                          tooltip: 'Informations',
+                          constraints: const BoxConstraints.tightFor(
+                            width: 36,
+                            height: 36,
                           ),
-                        ],
-                      ),
+                          padding: EdgeInsets.zero,
+                          icon: Icon(
+                            Icons.info_outline,
+                            size: 18,
+                            color: cInkSoft(context),
+                          ),
+                          onPressed: () => showInfoDialog(
+                            context,
+                            title: 'Consentement biométrique',
+                            points: [
+                              'Loi 09-08 · reconnaissance faciale.',
+                              '$consented/$totalStudents étudiants ont autorisé '
+                                  'la reconnaissance faciale.',
+                              'Sans consentement, le pointage reste possible '
+                                  'manuellement ou par QR code.',
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$consented/$totalStudents autorisés',
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.w400,
                         color: cInkSoft(context),
                       ),
@@ -518,8 +511,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
         if (state.classes.isEmpty)
           EmptyStateWidget(
             title: 'Aucune classe',
-            description:
-                'Créez une première classe pour y affecter des étudiants.',
+            description: 'Créez une première classe.',
             buttonLabel: 'Nouvelle classe',
             onButtonPressed: () => _showCreateClassDialog(state),
           ),
@@ -646,8 +638,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     autocorrect: false,
                     decoration: const InputDecoration(
                       labelText: 'Mot de passe initial',
-                      helperText:
-                          '6 caractères minimum, à transmettre à la personne.',
+                      helperText: '6 caractères minimum',
                     ),
                   ),
                 ],
@@ -701,7 +692,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text(
-                      'Consentement biométrique (Loi 09-08)',
+                      'Consentement biométrique',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w400,
@@ -814,7 +805,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Supprimer le compte ?'),
-        content: Text('Voulez-vous supprimer ${u.nomComplet} (${u.email}) ?'),
+        content: Text('Supprimer ${u.nomComplet} ? Action définitive.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),

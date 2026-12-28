@@ -148,10 +148,7 @@ class StudentDetail extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 24),
-          const SectionHeader(
-            title: 'Reconnaissance faciale',
-            subtitle: 'Inscription du visage pour le pointage par IA.',
-          ),
+          const SectionHeader(title: 'Reconnaissance faciale'),
           const SizedBox(height: 12),
           _FaceEnrollmentCard(student: student),
           const SizedBox(height: 24),
@@ -195,7 +192,7 @@ class StudentDetail extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            '${presences.length} séance(s) · seuil 75 %',
+                            '${pluralCount(presences.length, 'séance')} · seuil 75 %',
                             style: TextStyle(
                               fontFamily: kMonoFont,
                               fontSize: 11,
@@ -425,9 +422,16 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
       );
       if (!mounted) return;
       setState(() => _busy = false);
+      final acceptedLabel = pluralCount(
+        result.accepted,
+        'photo acceptée',
+        'photos acceptées',
+      );
+      final rejectedLabel = rejected > 0
+          ? ', ${pluralCount(rejected, 'rejetée', 'rejetées')}'
+          : '';
       final msg = result.accepted > 0
-          ? '${result.accepted} photo(s) acceptée(s)'
-              '${rejected > 0 ? ', $rejected rejetée(s)' : ''}.'
+          ? '$acceptedLabel$rejectedLabel.'
           : 'Aucune photo utilisable.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
       await _refreshStatus();
@@ -448,8 +452,7 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
       builder: (ctx) => AlertDialog(
         title: const Text('Supprimer les données faciales ?'),
         content: const Text(
-          'Les empreintes faciales de cet étudiant seront supprimées du '
-          'service IA. Il ne pourra plus être reconnu par le scan facial.',
+          'Les empreintes seront supprimées définitivement.',
         ),
         actions: [
           TextButton(
@@ -517,7 +520,7 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
                 Expanded(
                   child: Text(
                     _status?.enrolled == true
-                        ? 'Visage inscrit (${_status!.templateCount} empreinte(s))'
+                        ? 'Visage inscrit · ${pluralCount(_status!.templateCount, 'empreinte')}'
                         : 'Aucune empreinte faciale',
                     style: TextStyle(
                       fontSize: 14.5,
@@ -542,8 +545,7 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
             if (!widget.student.biometricConsent) ...[
               const SizedBox(height: 8),
               Text(
-                'L\'étudiant n\'a pas consenti à la biométrie ; '
-                'l\'inscription est désactivée.',
+                'Consentement requis pour l\'inscription.',
                 style: TextStyle(
                   fontSize: 13,
                   color: cInkSoft(context),

@@ -131,7 +131,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             padding: EdgeInsets.zero,
             child: EmptyStateWidget(
               title: 'Prêt à démarrer un cours ?',
-              description: 'Lancez une séance pour enregistrer la présence par Scan Facial IA, Appel Vocal STT, QR Code ou Pointage Manuel.',
+              description: 'Créez une séance pour commencer le pointage.',
               buttonLabel: 'Démarrer une séance',
               onButtonPressed: () => _showCreateSessionDialog(state, prof),
             ),
@@ -169,10 +169,8 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontFamily: kMonoFont,
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: FontWeight.w400,
-                  letterSpacing: -0.2,
                   color: cInkSoft(context),
                 ),
               ),
@@ -254,22 +252,10 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               ),
             ),
             const SizedBox(height: 6),
-            Text.rich(
-              TextSpan(
-                text: '${classe?.nom ?? seance.classeId} · ',
-                children: [
-                  TextSpan(
-                    text:
-                        'Début ${fmtTime(seance.debut)} · '
-                        '${seance.ouverteJusquaArret ? 'Jusqu\'à arrêt' : '${seance.dureeMinutes} min'}',
-                    style: const TextStyle(
-                      fontFamily: kMonoFont,
-                      fontSize: 12,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ],
-              ),
+            Text(
+              '${classe?.nom ?? seance.classeId} · '
+              '${fmtTime(seance.debut)} · '
+              '${seance.ouverteJusquaArret ? 'Jusqu\'à arrêt' : '${seance.dureeMinutes} min'}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -281,8 +267,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             const SizedBox(height: 20),
             heroRate(
               rate: rate,
-              label: 'Taux d\'assiduité en direct',
-              meta: '${presents.length}/$total présents · seuil 75%',
+              meta: '${presents.length}/$total · seuil 75%',
             ),
             const SizedBox(height: 24),
             SizedBox(
@@ -302,45 +287,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 16),
-      AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Répartition de l\'appel',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w300,
-                      color: cInk(context),
-                    ),
-                  ),
-                ),
-                Text(
-                  '$total inscrits',
-                  style: TextStyle(
-                    fontFamily: kMonoFont,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: cInkSoft(context),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            PresenceBreakdown(
-              counts: PresenceBreakdown.count(
-                students.map((s) => statusOf(s.id)),
               ),
             ),
           ],
@@ -469,7 +415,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: SectionHeader(
             title: 'Mes Séances',
-            subtitle: '${allSessions.length} séance(s) au total',
+            subtitle: pluralCount(allSessions.length, 'séance'),
             large: true,
           ),
         ),
@@ -630,7 +576,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
               children: [
                 Expanded(
                   child: Text(
-                    '${selectedClass.code} · ${filtered.length} étudiant(s)',
+                    '${selectedClass.code} · ${pluralCount(filtered.length, 'étudiant')}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -977,7 +923,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Aucune classe disponible : demandez à l\'administration d\'en créer une.',
+            'Demandez à l\'administration de créer une classe.',
           ),
         ),
       );
@@ -1007,9 +953,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   InfoBanner(
                     color: cWarning(ctx),
                     background: cWarningSoft(ctx),
-                    text:
-                        'La séance en cours « ${enCours.titre} » sera fermée '
-                        'et ses absents notifiés.',
+                    text: 'La séance « ${enCours.titre} » sera terminée.',
                   ),
                   const SizedBox(height: 12),
                 ],

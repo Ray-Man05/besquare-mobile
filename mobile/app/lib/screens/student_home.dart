@@ -275,7 +275,7 @@ class _StudentHomeState extends State<StudentHome> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Seuil minimum requis : 75 %',
+                      'Seuil : 75 %',
                       style: TextStyle(
                         fontFamily: kMonoFont,
                         fontSize: 11,
@@ -406,7 +406,7 @@ class _StudentHomeState extends State<StudentHome> {
         if (list.isEmpty)
           const EmptyStateWidget(
             title: 'Aucune réclamation',
-            description: 'Vous pouvez contester une absence ou un retard depuis l\'historique de vos séances.',
+            description: 'Contestez une absence depuis vos séances.',
           )
         else
           for (final r in list) _reclamationItem(state, r),
@@ -562,32 +562,55 @@ class _StudentHomeState extends State<StudentHome> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Protection des Données (Loi 09-08)',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w300,
-                  color: cInk(context),
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Protection des données',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w300,
+                        color: cInk(context),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Informations',
+                    icon: Icon(
+                      Icons.info_outline,
+                      size: 20,
+                      color: cInkSoft(context),
+                    ),
+                    onPressed: () => showInfoDialog(
+                      context,
+                      title: 'Protection des données',
+                      points: const [
+                        'Conformément à la délibération CNDP n° 478-2013, la '
+                            'reconnaissance faciale est optionnelle.',
+                        'Aucune photo brute n\'est stockée ; seules les '
+                            'empreintes mathématiques 128-D sont traitées.',
+                        'Sans consentement, le pointage reste possible '
+                            'manuellement ou par QR code.',
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
               Text(
-                'Conformément à la délibération CNDP n° 478-2013, la reconnaissance faciale est optionnelle. Aucune photo brute n\'est stockée ; seules les empreintes mathématiques 128-D sont traitées.',
+                'Reconnaissance faciale optionnelle. Seule une empreinte mathématique est conservée.',
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 13,
                   fontWeight: FontWeight.w300,
-                  height: 1.45,
+                  height: 1.4,
                   color: soft,
                 ),
               ),
               const Divider(height: 24),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Autoriser le Scan Facial (IA)'),
+                title: const Text('Autoriser la reconnaissance faciale'),
                 subtitle: Text(
-                  consent
-                      ? 'Consentement actif — vous serez proposé lors du scan de classe.'
-                      : 'Consentement révoqué — pointage manuel ou par QR Code uniquement.',
+                  consent ? 'Consentement actif' : 'Consentement révoqué',
                   style: const TextStyle(fontSize: 14, height: 1.45),
                 ),
                 value: consent,
@@ -597,9 +620,7 @@ class _StudentHomeState extends State<StudentHome> {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
                       content: Text(
-                        val
-                            ? 'Consentement biométrique accordé (Loi 09-08).'
-                            : 'Consentement biométrique révoqué.',
+                        val ? 'Consentement accordé.' : 'Consentement révoqué.',
                       ),
                     ),
                   );
@@ -615,7 +636,7 @@ class _StudentHomeState extends State<StudentHome> {
         SectionHeader(
           title: 'Centre d\'alertes',
           subtitle: unreadCount > 0
-              ? '$unreadCount non lue(s)'
+              ? pluralCount(unreadCount, 'non lue', 'non lues')
               : 'Vous êtes à jour',
           trailing: unreadCount > 0
               ? TextButton(

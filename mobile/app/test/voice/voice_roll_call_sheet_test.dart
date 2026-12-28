@@ -194,11 +194,11 @@ void main() {
     expect(recorder.startCalls, 1);
     expect(recorder.stopCalls, 1);
     expect(client.requests, hasLength(1));
-    expect(find.text('Présent (voix)'), findsOneWidget);
+    expect(find.text('Présent'), findsOneWidget);
     expect(find.textContaining('Salmane El Ouzi présent'), findsOneWidget);
     final button = tester.widget<ElevatedButton>(
       find.ancestor(
-        of: find.text('Valider 1 réponse(s) vocale(s)'),
+        of: find.text('Valider · 1'),
         matching: find.byType(ElevatedButton),
       ),
     );
@@ -236,7 +236,7 @@ void main() {
     await _recordAndStop(tester);
 
     expect(
-      find.textContaining('Service vocal indisponible sur le PC'),
+      find.textContaining('Service vocal indisponible'),
       findsOneWidget,
     );
     expect(find.text('Parler'), findsOneWidget);
@@ -255,16 +255,16 @@ void main() {
 
     await _openSheet(tester, recorder: recorder, client: client);
     await _recordAndStop(tester);
-    expect(find.text('Présent (voix)'), findsOneWidget);
+    expect(find.text('Présent'), findsOneWidget);
 
     await _recordAndStop(tester);
     expect(calls, 2);
     expect(find.textContaining('Impossible de joindre'), findsOneWidget);
     expect(find.textContaining('Salmane El Ouzi présent'), findsOneWidget);
-    expect(find.text('Présent (voix)'), findsOneWidget);
+    expect(find.text('Présent'), findsOneWidget);
     final button = tester.widget<ElevatedButton>(
       find.ancestor(
-        of: find.text('Valider 1 réponse(s) vocale(s)'),
+        of: find.text('Valider · 1'),
         matching: find.byType(ElevatedButton),
       ),
     );
@@ -325,7 +325,7 @@ void main() {
     expect(find.textContaining('Aucune parole reconnue'), findsOneWidget);
     final button = tester.widget<ElevatedButton>(
       find.ancestor(
-        of: find.text('Valider 0 réponse(s) vocale(s)'),
+        of: find.text('Valider · 0'),
         matching: find.byType(ElevatedButton),
       ),
     );
@@ -367,7 +367,7 @@ void main() {
       tester
           .widget<ElevatedButton>(
             find.ancestor(
-              of: find.text('Valider 1 réponse(s) vocale(s)'),
+              of: find.text('Valider · 1'),
               matching: find.byType(ElevatedButton),
             ),
           )
@@ -382,7 +382,7 @@ void main() {
       tester
           .widget<ElevatedButton>(
             find.ancestor(
-              of: find.text('Valider 1 réponse(s) vocale(s)'),
+              of: find.text('Valider · 1'),
               matching: find.byType(ElevatedButton),
             ),
           )
@@ -438,7 +438,7 @@ void main() {
     await _recordAndStop(tester);
 
     expect(find.textContaining('Nom ambigu'), findsOneWidget);
-    expect(find.text('Présent (voix)'), findsNothing);
+    expect(find.text('Présent'), findsNothing);
   });
 
   testWidgets('validates with voice method and Whisper model version', (
@@ -463,7 +463,7 @@ void main() {
       appState: appState,
     );
     await _recordAndStop(tester);
-    await tester.tap(find.text('Valider 1 réponse(s) vocale(s)'));
+    await tester.tap(find.text('Valider · 1'));
     await tester.pumpAndSettle();
 
     final captured = verify(
