@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../face/on_device_face_engine.dart';
+import '../models/classe.dart';
 import '../models/presence.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
@@ -17,6 +18,7 @@ import '../services/ai_service_client.dart';
 import '../services/ai_service_config.dart';
 import '../services/ai_service_models.dart';
 import '../services/camera_capture_service.dart';
+import '../services/pdf_export_service.dart';
 import '../services/video_frame_extractor.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
@@ -74,6 +76,47 @@ class SessionDetails extends StatefulWidget {
 class _SessionDetailsState extends State<SessionDetails> {
   String _statusFilter = 'all'; // 'all' ou une clé de _statuts
 
+  Future<void> _exportPdf(
+    AppState state,
+    Seance seance,
+    Classe? classe,
+    List<User> students,
+    Map<String, Presence> presenceOf,
+  ) async {
+    if (classe == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Classe introuvable pour cette séance.')),
+      );
+      return;
+    }
+
+    final prof = state.userById(seance.profId) ?? state.currentUser;
+    if (prof == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Génération du rapport PDF en cours…'),
+        duration: Duration(seconds: 1),
+      ),
+    );
+
+    try {
+      await PdfExportService.exportAndPrint(
+        seance: seance,
+        classe: classe,
+        prof: prof,
+        students: students,
+        presences: presenceOf,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text('Erreur lors de la création du PDF : $e')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -102,7 +145,17 @@ class _SessionDetailsState extends State<SessionDetails> {
         : students.where((s) => statusOf(s.id) == _statusFilter).toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Détails de la séance')),
+      appBar: AppBar(
+        title: const Text('Détails de la séance'),
+        actions: [
+          HeaderIconButton(
+            icon: Icons.picture_as_pdf_outlined,
+            tooltip: 'Exporter le rapport PDF',
+            onPressed: () => _exportPdf(state, seance, classe, students, presenceOf),
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.only(top: 8, bottom: 24),
         children: [
@@ -131,7 +184,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                           _showFaceScanSheet(state, seance, students),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: _ToolButton(
                       icon: AppIcons.microphone,
@@ -144,12 +197,21 @@ class _SessionDetailsState extends State<SessionDetails> {
                           ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: _ToolButton(
                       icon: AppIcons.qrCode,
                       label: 'Code QR',
                       onPressed: () => _showQrDialog(state, seance, students),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _ToolButton(
+                      icon: Icons.picture_as_pdf_outlined,
+                      label: 'PDF',
+                      onPressed: () =>
+                          _exportPdf(state, seance, classe, students, presenceOf),
                     ),
                   ),
                 ],

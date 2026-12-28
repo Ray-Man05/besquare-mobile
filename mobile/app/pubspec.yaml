@@ -26,6 +26,10 @@ dependencies:
   opencv_dart: ^2.3.3
   path_provider: ^2.1.5
 
+  # Exportation PDF & Impression
+  pdf: ^3.11.1
+  printing: ^5.13.4
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
