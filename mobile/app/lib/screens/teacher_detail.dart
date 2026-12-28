@@ -135,7 +135,11 @@ class TeacherDetail extends StatelessWidget {
           const SizedBox(height: 24),
           SectionHeader(
             title: 'Classes',
-            subtitle: '${classes.length} classe(s) enseignée(s)',
+            subtitle: pluralCount(
+              classes.length,
+              'classe enseignée',
+              'classes enseignées',
+            ),
           ),
           const SizedBox(height: 12),
           if (classes.isEmpty)
@@ -147,7 +151,7 @@ class TeacherDetail extends StatelessWidget {
             for (final c in classes)
               DetailRow(
                 title: c.nom,
-                meta: '${c.code} · ${c.studentIds.length} étudiant(s)',
+                meta: '${c.code} · ${pluralCount(c.studentIds.length, 'étudiant')}',
                 onTap: () =>
                     Navigator.pushNamed(context, '/class-detail', arguments: c),
               ),

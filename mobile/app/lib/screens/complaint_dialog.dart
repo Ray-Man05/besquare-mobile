@@ -46,7 +46,7 @@ Future<bool> showSubmitComplaintDialog(
   String raison = 'Oubli du professeur';
   String? textError;
   final textCtrl = TextEditingController(
-    text: 'J\'étais présent en classe au premier rang mais je n\'ai pas été coché.',
+    text: 'J\'étais présent en classe mais je n\'ai pas été coché.',
   );
 
   final sent = await showDialog<bool>(
@@ -56,7 +56,7 @@ Future<bool> showSubmitComplaintDialog(
         title: const Text('Déposer une réclamation'),
         content: eligibleSeances.isEmpty
             ? const InfoBanner(
-                text: 'Aucune absence ni aucun retard à contester : vos séances sont toutes justifiées ou déjà en cours de traitement.',
+                text: 'Aucune absence ou retard à contester.',
               )
             : SingleChildScrollView(
                 child: Column(
@@ -114,7 +114,7 @@ Future<bool> showSubmitComplaintDialog(
                         ),
                         DropdownMenuItem(
                           value: 'Problème technique',
-                          child: Text('Problème technique (QR / IA)'),
+                          child: Text('Problème technique'),
                         ),
                         DropdownMenuItem(
                           value: 'Autre motif',
@@ -135,8 +135,8 @@ Future<bool> showSubmitComplaintDialog(
                         }
                       },
                       decoration: InputDecoration(
-                        labelText: 'Explication détaillée',
-                        hintText: 'Précisez les circonstances...',
+                        labelText: 'Explication',
+                        hintText: 'Circonstances...',
                         errorText: textError,
                       ),
                     ),

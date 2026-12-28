@@ -66,17 +66,11 @@ class _SessionHistoryState extends State<SessionHistory> {
             ),
           ),
           FilterPills(
-            options: [
-              ('all', 'Toutes (${source.length})'),
-              ('week', '7 derniers jours'),
-              (
-                'ouverte',
-                'Ouvertes (${source.where((s) => s.estOuverte).length})',
-              ),
-              (
-                'fermee',
-                'Fermées (${source.where((s) => s.estFermee).length})',
-              ),
+            options: const [
+              ('all', 'Toutes'),
+              ('week', '7 jours'),
+              ('ouverte', 'Ouvertes'),
+              ('fermee', 'Fermées'),
             ],
             selected: _filter,
             onSelected: (k) => setState(() => _filter = k),

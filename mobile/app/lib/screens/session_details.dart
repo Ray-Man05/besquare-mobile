@@ -126,7 +126,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                     child: _ToolButton(
                       primary: true,
                       icon: AppIcons.scan,
-                      label: 'Scan Facial (IA)',
+                      label: 'Scan facial',
                       onPressed: () =>
                           _showFaceScanSheet(state, seance, students),
                     ),
@@ -135,7 +135,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                   Expanded(
                     child: _ToolButton(
                       icon: AppIcons.microphone,
-                      label: 'Appel Vocal (STT)',
+                      label: 'Appel vocal',
                       onPressed: () =>
                           showVoiceRollCallSheet(
                             context,
@@ -164,8 +164,8 @@ class _SessionDetailsState extends State<SessionDetails> {
           const SizedBox(height: 20),
           FilterPills(
             options: [
-              ('all', 'Tous ($total)'),
-              for (final k in _statuts) (k, '${_pluriels[k]} (${counts[k]})'),
+              ('all', 'Tous'),
+              for (final k in _statuts) (k, _pluriels[k]!),
             ],
             selected: _statusFilter,
             onSelected: (k) => setState(() => _statusFilter = k),
@@ -212,7 +212,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                           _confirmClose(state, seance, counts['absent']!),
                       child: const FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text('Fermer la séance & notifier les absents'),
+                        child: Text('Terminer la séance'),
                       ),
                     ),
                   ),
@@ -309,9 +309,7 @@ class _SessionDetailsState extends State<SessionDetails> {
             ),
           if (claim == null && !canClaim)
             const InfoBanner(
-              text:
-                  'Rien à contester : seules les absences et les retards '
-                  'peuvent faire l\'objet d\'une réclamation.',
+              text: 'Seules les absences et retards sont contestables.',
             ),
         ],
       ),
@@ -459,10 +457,8 @@ class _SessionDetailsState extends State<SessionDetails> {
     maxLines: 2,
     overflow: TextOverflow.ellipsis,
     style: TextStyle(
-      fontFamily: kMonoFont,
-      fontSize: 12,
+      fontSize: 13,
       fontWeight: FontWeight.w400,
-      letterSpacing: -0.2,
       height: 1.35,
       color: _headerSoft,
     ),
@@ -508,7 +504,6 @@ class _SessionDetailsState extends State<SessionDetails> {
                     if (seance.salle != null) seance.salle!,
                   ].join(' · '),
                 ),
-                _meta('$participants/$total présents ou excusés'),
               ],
             ),
           ),
@@ -641,14 +636,15 @@ class _SessionDetailsState extends State<SessionDetails> {
   }
 
   Future<void> _confirmClose(AppState state, Seance seance, int absents) async {
+    final message = absents == 0
+        ? 'Cette action est définitive.'
+        : '${pluralCount(absents, 'absent')} sera notifié. '
+              'Cette action est définitive.';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Fermer la séance ?'),
-        content: Text(
-          '$absents étudiant(s) absent(s) seront notifiés. '
-          'Cette action est définitive.',
-        ),
+        title: const Text('Terminer la séance ?'),
+        content: Text(message),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -660,7 +656,7 @@ class _SessionDetailsState extends State<SessionDetails> {
               foregroundColor: cDanger(ctx),
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Fermer'),
+            child: const Text('Terminer'),
           ),
         ],
       ),
@@ -670,8 +666,12 @@ class _SessionDetailsState extends State<SessionDetails> {
     HapticFeedback.mediumImpact();
     save(context, state.closeSession(seance.id));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Séance fermée. Les étudiants absents ont été notifiés.'),
+      SnackBar(
+        content: Text(
+          absents == 0
+              ? 'Séance terminée.'
+              : 'Séance terminée. ${pluralCount(absents, 'absent')} notifié${absents > 1 ? 's' : ''}.',
+        ),
       ),
     );
   }
@@ -746,8 +746,8 @@ class _SessionDetailsState extends State<SessionDetails> {
       showModalBottomSheet<void>(
         context: context,
         builder: (ctx) => SheetHeader(
-          title: 'Scan Facial (IA)',
-          subtitle: 'Aucun étudiant avec consentement biométrique',
+          title: 'Scan facial',
+          subtitle: 'Aucun consentement',
           onClose: () => Navigator.pop(ctx),
         ),
       );
@@ -788,20 +788,25 @@ class _SessionDetailsState extends State<SessionDetails> {
             builder: (ctx, scrollCtrl) => Column(
               children: [
                 SheetHeader(
-                  title: 'Scan Facial (IA)',
-                  subtitle:
-                      '${optedInStudents.length} étudiant(s) avec consentement',
+                  title: 'Scan facial',
+                  subtitle: pluralCount(
+                    optedInStudents.length,
+                    'consentement',
+                  ),
                   onClose: () => Navigator.pop(ctx),
-                ),
-                const Padding(
-                  padding: _h20,
-                  child: InfoBanner(
-                    text:
-                        'Validation enseignante obligatoire (checked_by_human = true). '
-                        'Conforme CNDP n° 478-2013.',
+                  onInfo: () => showInfoDialog(
+                    ctx,
+                    title: 'Reconnaissance faciale',
+                    points: const [
+                      'Validation professeur obligatoire avant d\'enregistrer '
+                          'les présences.',
+                      'Vidéos et photos analysées sur le téléphone ; seules '
+                          'les empreintes sont envoyées.',
+                      'Conforme CNDP n° 478-2013.',
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Expanded(
                   child: ListView(
                     controller: scrollCtrl,
@@ -827,9 +832,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                               ),
                               const SizedBox(height: 8),
                               const Text(
-                                'Enregistrez une seule vidéo en balayant la '
-                                'classe (30 s max). Le service IA extrait '
-                                'jusqu\'à 8 images pour reconnaître les visages.',
+                                'Vidéo 30 s max · analyse sur le téléphone',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 14,
@@ -923,14 +926,6 @@ class _SessionDetailsState extends State<SessionDetails> {
                                 ),
                               ),
                               const SizedBox(height: 12),
-                              Text(
-                                'Ou capturez des photos à la place :',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: cInkSoft(context),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
                               SizedBox(
                                 width: double.infinity,
                                 child: OutlinedButton.icon(
@@ -954,7 +949,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                                                 phase = _ScanPhase.capture;
                                                 isLoading = false;
                                                 error =
-                                                    'Aucune frame capturée.';
+                                                    'Aucune photo capturée.';
                                               });
                                               return;
                                             }
@@ -997,9 +992,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                                           }
                                         },
                                   icon: const Icon(Icons.camera_alt),
-                                  label: const Text(
-                                    'Capturer des frames (photos)',
-                                  ),
+                                  label: const Text('Capturer 8 photos'),
                                 ),
                               ),
                               if (error != null) ...[
@@ -1036,19 +1029,24 @@ class _SessionDetailsState extends State<SessionDetails> {
                       // Phase 3 : Résultats pour validation
                       else if (phase == _ScanPhase.results) ...[
                         const SizedBox(height: 16),
-                        Text(
-                          '${scanResult?.proposals.length ?? 0} proposition(s) de reconnaissance',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                        Padding(
+                          padding: _h20,
+                          child: Text(
+                            pluralCount(
+                              scanResult?.proposals.length ?? 0,
+                              'proposition',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         const Padding(
                           padding: _h20,
                           child: Text(
-                            'Cochez les étudiants à marquer présents. '
-                            'Seule la validation enseignante écrit en base.',
+                            'Cochez les présents, puis validez.',
                             style: TextStyle(fontSize: 13, color: Colors.grey),
                           ),
                         ),
@@ -1082,7 +1080,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                           Padding(
                             padding: _h20,
                             child: Text(
-                              'Frames rejetées : '
+                              'Photos rejetées : '
                                   '${rejections.map((r) => r.reason).join(', ')}',
                               style: TextStyle(
                                 fontSize: 12,
@@ -1098,7 +1096,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                 _sheetButton(
                   phase == _ScanPhase.capture
                       ? 'Fermer'
-                      : 'Valider $countSelected étudiant(s)',
+                      : 'Valider · $countSelected',
                   phase == _ScanPhase.results && countSelected > 0
                       ? () async {
                           setSheetState(() => isLoading = true);
@@ -1134,7 +1132,9 @@ class _SessionDetailsState extends State<SessionDetails> {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '${validated.length} étudiant(s) marqués présents via Scan Facial (IA).',
+                                  validated.length == 1
+                                      ? 'Présence enregistrée.'
+                                      : '${validated.length} présences enregistrées.',
                                 ),
                               ),
                             );
@@ -1205,7 +1205,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                 ),
                 const SizedBox(height: 16),
                 const Text(
-                  'Les étudiants peuvent scanner ce code QR pour valider leur présence.',
+                  'À scanner par les étudiants.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),

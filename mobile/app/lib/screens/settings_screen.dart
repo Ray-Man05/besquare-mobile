@@ -18,26 +18,35 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          const SectionHeader(
-            title: 'Apparence',
-            subtitle: 'Personnalisez l\'affichage de BeSquare.',
-          ),
+          const SectionHeader(title: 'Apparence'),
           const SizedBox(height: 12),
           AppCard(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: SwitchListTile(
               title: const Text('Mode sombre'),
-              subtitle: const Text(
-                'Appliquer le thème sombre à l\'application',
-              ),
               value: state.isDarkMode,
               onChanged: (_) => state.toggleDarkMode(),
             ),
           ),
           const SizedBox(height: 24),
-          const SectionHeader(
+          SectionHeader(
             title: 'Service IA',
-            subtitle: 'Adresse de l\'ordinateur qui exécute le service de reconnaissance faciale.',
+            subtitle: 'Adresse du serveur sur votre réseau.',
+            trailing: IconButton(
+              tooltip: 'Informations',
+              icon: const Icon(Icons.info_outline, size: 20),
+              onPressed: () => showInfoDialog(
+                context,
+                title: 'Service IA',
+                points: const [
+                  'Téléphone et PC doivent être sur le même Wi-Fi.',
+                  'Saisissez l\'adresse IP Wi-Fi de l\'ordinateur.',
+                  'Émulateur Android : utilisez 10.0.2.2.',
+                  'L\'adresse est conservée en mémoire et se réinitialise '
+                      'au redémarrage de l\'application.',
+                ],
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           AppCard(
@@ -49,13 +58,6 @@ class SettingsScreen extends StatelessWidget {
               trailing: const Icon(Icons.edit_outlined),
               onTap: () => _editAiServerHost(context, state),
             ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Pour un émulateur Android, utilisez 10.0.2.2. Pour un téléphone '
-            'physique, utilisez l\'adresse IP Wi-Fi de l\'ordinateur '
-            '(même réseau que le téléphone).',
-            style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
       ),

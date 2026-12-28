@@ -108,8 +108,7 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
         case 'AUDIO_TOO_LARGE':
           return 'Extrait audio trop long ou trop volumineux (max 28 s / 1 Mo).';
         case 'VOICE_UNAVAILABLE':
-          return 'Service vocal indisponible sur le PC. Vérifiez que le '
-              'service IA est démarré et le modèle Whisper installé.';
+          return 'Service vocal indisponible. Vérifiez le service IA sur le PC.';
         case 'INVALID_AUDIO':
           return 'Extrait audio invalide. Réessayez.';
         case 'UNAUTHORIZED':
@@ -305,7 +304,9 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            '${validated.length} réponse(s) vocale(s) validée(s).',
+            validated.length == 1
+                ? 'Présence validée.'
+                : '${validated.length} présences validées.',
           ),
         ),
       );
@@ -328,11 +329,11 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
     final score = _scores[student.id];
     final heard = _scores.containsKey(student.id);
     final source = reply == VoiceReply.present
-        ? 'Présent (voix)'
+        ? 'Présent'
         : reply == VoiceReply.absent
-        ? 'Absent (voix)'
+        ? 'Absent'
         : heard
-        ? 'Appelé sans réponse'
+        ? 'Sans réponse'
         : 'Non détecté';
     return CheckboxListTile(
       value: _isSelected(student),
@@ -398,14 +399,12 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
     final bannerText = _saving
         ? 'Enregistrement...'
         : _transcribing
-        ? 'Transcription en cours...'
+        ? 'Transcription...'
         : _starting
-        ? 'Démarrage du microphone...'
+        ? 'Démarrage du micro...'
         : _recording
-        ? 'Enregistrement en cours (28 s max) : appelez un étudiant, '
-              'l\'étudiant répond « présent », puis appuyez sur « Arrêter ».'
-        : 'Appuyez sur « Parler », appelez un étudiant, l\'étudiant répond '
-              '« présent », puis appuyez sur « Arrêter ».';
+        ? 'Enregistrement en cours · 28 s max'
+        : 'Touchez Parler, appelez un nom, puis Arrêter.';
     return DraggableScrollableSheet(
       initialChildSize: 0.8,
       minChildSize: 0.5,
@@ -414,9 +413,18 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
       builder: (ctx, scrollCtrl) => Column(
         children: [
           SheetHeader(
-            title: 'Appel Vocal (STT)',
-            subtitle: 'Reconnaissance via le service IA local (Whisper)',
+            title: 'Appel vocal',
             onClose: () => Navigator.pop(ctx),
+            onInfo: () => showInfoDialog(
+              ctx,
+              title: 'Appel vocal',
+              points: const [
+                'L\'étudiant répond « présent » ou « absent ».',
+                'Transcription locale sur le PC (faster-whisper).',
+                'Audio supprimé immédiatement ; aucune sauvegarde.',
+                'Validation professeur requise.',
+              ],
+            ),
           ),
           Padding(
             padding: _h20,
@@ -429,24 +437,21 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
               children: [
                 if (students.isEmpty)
                   const EmptyStateWidget(
-                    title: 'Aucun consentement',
-                    description:
-                        'Aucun étudiant n\'a consenti à la biométrie dans '
-                        'cette classe.',
+                    title: 'Aucun étudiant éligible',
+                    description: 'Consentement biométrique requis.',
                   )
                 else ...[
-                  Padding(
-                    padding: _h20,
-                    child: Text(
-                      displayTranscript.isEmpty
-                          ? 'Transcription : (aucune transcription pour l\'instant…)'
-                          : 'Transcription : $displayTranscript',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: cInkSoft(context),
+                  if (displayTranscript.isNotEmpty)
+                    Padding(
+                      padding: _h20,
+                      child: Text(
+                        'Transcription : $displayTranscript',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: cInkSoft(context),
+                        ),
                       ),
                     ),
-                  ),
                   if (_ambiguous.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
@@ -463,9 +468,8 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                       child: Text(
-                        'Nom reconnu sans réponse « présent » : '
-                        '${unansweredNames.join(', ')} — dites « présent » '
-                        'ou cochez manuellement.',
+                        'Sans réponse : ${unansweredNames.join(', ')} — cochez '
+                        'manuellement.',
                         style: TextStyle(
                           fontSize: 12,
                           color: cWarning(context),
@@ -528,7 +532,7 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
               ),
             ),
           _sheetButton(
-            'Valider $selectedCount réponse(s) vocale(s)',
+            'Valider · $selectedCount',
             selectedCount == 0 || busy
                 ? null
                 : () => _validate(students),

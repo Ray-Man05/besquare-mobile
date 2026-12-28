@@ -184,7 +184,7 @@ class ClassDetail extends StatelessWidget {
                   rate: rate,
                   size: 80,
                   label: 'Taux de présence',
-                  meta: '${seances.length} séance(s) · seuil 75%',
+                  meta: '${pluralCount(seances.length, 'séance')} · seuil 75%',
                 ),
                 if (isAdmin) ...[
                   const SizedBox(height: 20),
@@ -206,7 +206,7 @@ class ClassDetail extends StatelessWidget {
           const SizedBox(height: 24),
           SectionHeader(
             title: 'Enseignants',
-            subtitle: '${profs.length} affecté(s)',
+            subtitle: pluralCount(profs.length, 'enseignant'),
           ),
           const SizedBox(height: 12),
           if (profs.isEmpty)
@@ -234,7 +234,7 @@ class ClassDetail extends StatelessWidget {
           const SizedBox(height: 16),
           SectionHeader(
             title: 'Étudiants',
-            subtitle: '${students.length} inscrit(s)',
+            subtitle: pluralCount(students.length, 'inscrit', 'inscrits'),
           ),
           const SizedBox(height: 12),
           if (students.isEmpty)
@@ -363,7 +363,8 @@ void showClassRosterSheet(BuildContext context, Classe classe) {
             SheetHeader(
               title: 'Effectif — ${classe.nom}',
               subtitle:
-                  '${selectedStudents.length} étudiant(s) · ${selectedProfs.length} enseignant(s)',
+                  '${pluralCount(selectedStudents.length, 'étudiant')} · '
+                  '${pluralCount(selectedProfs.length, 'enseignant')}',
               onClose: () => Navigator.pop(ctx),
             ),
             const Divider(height: 1),

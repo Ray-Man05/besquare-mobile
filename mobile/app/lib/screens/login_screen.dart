@@ -167,7 +167,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Connectez-vous avec votre compte universitaire.',
+                              'Accédez à votre espace.',
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w300,

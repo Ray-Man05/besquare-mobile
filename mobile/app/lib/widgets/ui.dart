@@ -50,6 +50,10 @@ String fmtDate(DateTime d, {bool year = false}) =>
 /// « 7 déc. · 08:30 »
 String fmtDateTime(DateTime d) => '${fmtDate(d)} · ${fmtTime(d)}';
 
+/// « 0 séance », « 1 séance », « 2 séances ».
+String pluralCount(int n, String singular, [String? plural]) =>
+    '$n ${n > 1 ? (plural ?? '${singular}s') : singular}';
+
 /// Carte de base : surface, coins 16, bordure fine, tap optionnel.
 class AppCard extends StatelessWidget {
   final Widget child;
@@ -433,12 +437,16 @@ class SheetHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final VoidCallback? onClose;
+  final VoidCallback? onInfo;
+  final String infoTooltip;
 
   const SheetHeader({
     super.key,
     required this.title,
     this.subtitle,
     this.onClose,
+    this.onInfo,
+    this.infoTooltip = 'Informations',
   });
 
   @override
@@ -475,6 +483,12 @@ class SheetHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (onInfo != null)
+            IconButton(
+              tooltip: infoTooltip,
+              icon: Icon(Icons.info_outline, size: 22, color: cInkSoft(context)),
+              onPressed: onInfo,
+            ),
           if (onClose != null)
             IconButton(
               tooltip: 'Fermer',
@@ -521,6 +535,65 @@ class InfoBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Dialog compact d'informations (règles, confidentialité, aide) : garde les
+/// textes longs hors des écrans principaux.
+Future<void> showInfoDialog(
+  BuildContext context, {
+  required String title,
+  required List<String> points,
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final point in points)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Container(
+                      width: 4,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: cPrimary(ctx),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      point,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w300,
+                        height: 1.4,
+                        color: cInk(ctx),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Fermer'),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Couleur d'un taux face au seuil (75 % par défaut) : primaire, ou danger en dessous.
@@ -790,7 +863,7 @@ Widget dotTag(String label, {Color? dot, Color? color}) => Row(
 /// pourcentage, libellé et méta à droite.
 Widget heroRate({
   required double rate,
-  required String label,
+  String? label,
   required String meta,
   double size = 72,
 }) {
@@ -804,7 +877,7 @@ Widget heroRate({
         trackColor: Colors.white.withValues(alpha: 0.16),
         tickColor: Colors.white.withValues(alpha: 0.6),
         threshold: 0.75,
-        semanticsLabel: label,
+        semanticsLabel: label ?? 'Taux d\'assiduité',
       ),
       const SizedBox(width: 20),
       Expanded(
@@ -824,18 +897,20 @@ Widget heroRate({
                 ),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w300,
-                color: Colors.white,
+            if (label != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w300,
+                  color: Colors.white,
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
+            ],
+            const SizedBox(height: 6),
             Text(
               meta,
               maxLines: 2,
