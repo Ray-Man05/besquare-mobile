@@ -5,9 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
-import '../models/presence.dart';
 import '../models/seance.dart';
-import '../models/user.dart';
 import '../services/pdf_export_service.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
