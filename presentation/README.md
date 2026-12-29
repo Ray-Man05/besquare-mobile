@@ -1,6 +1,6 @@
 # BeSquare, diaporama de soutenance
 
-Présentation Slidev du projet, en 30 diapositives.
+Présentation Slidev du projet, en 33 diapositives.
 
 ## Lancer
 
@@ -29,7 +29,7 @@ Tout est local (polices, images, vidéos) : aucune connexion n'est nécessaire u
 | Démonstration en direct | à décider | 15 |
 | Données : modèle, CRUD | Walid | 16 à 20 |
 | Intelligence : visage, voix | Mafuleti | 21 à 24 |
-| Confiance : sécurité, bilan | Salmane | 25 à 30 |
+| Confiance : droits, données, audit, résultats, perspectives | Salmane | 25 à 33 |
 
 Pour raccourcir, ajouter `hide: true` dans l'en-tête d'une diapositive. Les numéros 12 (charte graphique) et
 14 (procès-verbal PDF) peuvent partir sans casser le fil.

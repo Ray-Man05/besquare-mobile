@@ -3,14 +3,14 @@
 const rings = [
   { r: 128, word: 'validation humaine', n: 2, s: 46 },
   { r: 186, word: 'règles d’accès', n: 4, s: -62 },
-  { r: 244, word: 'traitement local', n: 4, s: 78 },
+  { r: 244, word: 'moindre privilège', n: 4, s: 78 },
   { r: 302, word: 'consentement', n: 6, s: -96 },
 ]
 </script>
 
 <template>
   <div class="scene">
-    <svg viewBox="-340 -340 680 680" width="700" height="700" aria-label="Quatre protections autour d’une présence : validation humaine, règles d’accès, traitement local, consentement">
+    <svg viewBox="-340 -340 680 680" width="700" height="700" aria-label="Quatre protections autour d’une présence : validation humaine, règles d’accès, moindre privilège, consentement">
       <circle r="78" class="core" />
       <text class="seal" y="38">{{ String.fromCodePoint(0xE40C) }}</text>
       <g v-for="(k, i) in rings" :key="k.word" class="ring" :style="{ '--s': `${Math.abs(k.s)}s`, '--dir': k.s < 0 ? 'reverse' : 'normal', '--i': i }">

@@ -44,7 +44,7 @@ title: Du problème à la solution, en cinq parties
   ['Expérience', 'Aniss', 'Pour qui, et comment ?', 'Trois espaces dans une seule application Flutter, puis la démonstration.'],
   ['Données', 'Walid', 'Où vivent les données ?', 'Six collections Firestore et un CRUD réparti selon les rôles.'],
   ['Intelligence', 'Mafuleti', 'Que fait l’IA ?', 'Le visage est analysé sur le téléphone, la voix sur le PC.'],
-  ['Confiance', 'Salmane', 'Pourquoi s’y fier ?', 'Consentement, règles d’accès testées, bilan et suite.'],
+  ['Confiance', 'Salmane', 'Pourquoi s’y fier ?', 'Droits d’accès, données séparées, audit du réseau, bilan.'],
 ]" :key="p[0]" class="in" :style="{ '--i': i + 1 }">
   <b>{{ i + 1 }}</b>
   <h2>{{ p[0] }}</h2>
@@ -534,7 +534,7 @@ Trois clics.
 layout: opener
 part: confiance
 bare: true
-line: Protéger les visages, les voix et les comptes de toute une classe.
+line: Qui a accès à quoi, où vont les données, et ce qu’il reste à corriger.
 ---
 
 <Rings />
@@ -542,28 +542,7 @@ line: Protéger les visages, les voix et les comptes de toute une classe.
 <!--
 Salmane prend la parole.
 
-Quatre protections entourent une présence : l’accord de l’étudiant, le traitement local, les règles d’accès, et la validation du professeur.
--->
-
----
-part: confiance
-title: Ce qui reste, ce qui disparaît
----
-
-<div class="privacy">
-<div>
-<Lifetimes />
-<p class="legal in" style="--i: 6"><strong>Loi 09-08</strong> : informer, demander l’accord, permettre le retrait. Un usage réel demande en plus l’<strong>autorisation de la CNDP</strong> (délibération n° 478-2013).</p>
-</div>
-<Phone class="in" style="--i: 2" clip="eleve-biometrie" :w="292" />
-</div>
-
-<!--
-À droite, l’étudiant retire puis redonne son accord. C’est un réglage de son profil, modifiable à tout moment. Sans accord, il reste pointé à la main ou par code QR.
-
-Empreinte : au retrait, l’application demande au PC de l’effacer. Si le PC est éteint, elle prévient que l’effacement n’a pas eu lieu.
-
-Si le jury interroge sur la CNDP : la délibération 478-2013 encadre la biométrie pour le contrôle d’accès. Elle exige une autorisation préalable, écarte par défaut les bases d’empreintes et l’identification, et exclut le suivi du temps de présence des employés. Notre version est un prototype pédagogique. Pour un usage réel, il faudrait demander l’autorisation, ou garder l’empreinte sur le téléphone de l’étudiant.
+Quatre protections autour d’une présence : le consentement, le moindre privilège, les règles d’accès, la validation du professeur.
 -->
 
 ---
@@ -575,14 +554,14 @@ clicks: 3
 <Access />
 
 <!--
-Trois clics, du moins de droits au plus. Chaque point est un compte de la classe de démonstration.
+La collection users est la plus sensible. Trois clics, du moins de droits au plus.
 
-0. Sans profil : 0.
+0. Sans profil : 0. Un compte connecté ne suffit pas.
 1. Étudiant : 1, le sien (en vert).
-2. Enseignant : 45, soit lui-même et les 44 étudiants de ses deux classes.
+2. Enseignant : 45, lui-même et les 44 étudiants de ses deux classes. Le champ classeId relie l’étudiant à sa classe.
 3. Administration : 83.
 
-La règle affichée est celle du fichier firestore.rules. Quand un étudiant change de classe, l’accès de l’ancien professeur s’arrête aussitôt.
+Le contrôle est double : la règle refuse côté base, et AppState n’ouvre qu’une écoute par classe. Si le professeur perd une classe, l’écoute se ferme et les profils quittent le téléphone.
 -->
 
 ---
@@ -593,44 +572,121 @@ title: Ce que la base refuse
 <Attempts />
 
 <!--
-Ces sept requêtes viennent de nos tests automatisés.
+Ces requêtes viennent de nos tests automatisés. La dernière est acceptée : c’est le seul champ qu’un étudiant peut changer.
 
-La dernière est acceptée : un étudiant change son consentement, et seulement ce champ.
+65 tests Firebase : 56 sur les règles, avec l’émulateur Firestore, et 9 sur la migration. 29 tests Flutter vérifient que l’application ne charge rien de plus que ce que le rôle autorise.
 
-Ces 56 tests tournent dès qu’un fichier du dossier firebase change.
+La migration a remplacé le nom de la classe par une référence, classeId. Elle a été appliquée à la base réelle : 8 étudiants.
 -->
 
 ---
 part: confiance
-title: Aujourd’hui, et ensuite
+title: Deux systèmes de droits
+clicks: 3
 ---
 
-<div class="roadmap">
-<div class="today in" style="--i: 1">
-<h2>Aujourd’hui</h2>
-<ul>
-  <li><Ph name="check" fill /><div><h3>Trois espaces</h3><p>Enseignant, étudiant, administration.</p></div></li>
-  <li><Ph name="check" fill /><div><h3>Quatre modes de pointage</h3><p>Visage, voix, code QR, manuel.</p></div></li>
-  <li><Ph name="check" fill /><div><h3>IA locale</h3><p>Un PC de la salle, aucun service payant.</p></div></li>
-  <li><Ph name="check" fill /><div><h3>301 tests automatisés</h3><p>Application, service IA, règles d’accès.</p></div></li>
-</ul>
+<Gates />
+
+<!--
+Trois clics.
+
+1. Application : trois rôles, enregistrés dans le profil et vérifiés par firestore.rules.
+2. Projet Google Cloud : les membres de l’équipe et les scripts. Une clé de compte de service ne passe pas par les règles.
+3. Chaque script a son compte : seed crée des comptes de connexion, migrate non.
+
+La clé API de l’application est dans le dépôt, c’est normal : elle est publique et n’ouvre aucun droit. On la limite à notre application dans la console Google Cloud.
+-->
+
+---
+part: confiance
+title: Le cloud ne voit aucun visage
+---
+
+<div class="privacy">
+<div>
+<Lifetimes />
+<p class="legal in" style="--i: 6"><strong>Loi 09-08</strong> : informer, demander l’accord, permettre le retrait. Un usage réel demande en plus l’<strong>autorisation de la CNDP</strong> (délibération n° 478-2013).</p>
 </div>
-<div class="next">
-<h2 class="in" style="--i: 2">Ensuite</h2>
-<ol>
-  <li class="in" style="--i: 3"><Ph name="phone" /><div><h3>Se passer du PC</h3><p>Comparer et transcrire sur le téléphone, même hors ligne.</p></div></li>
-  <li class="in" style="--i: 4"><Ph name="trend" /><div><h3>Statistiques</h3><p>Tendances par classe, alertes pour l’administration.</p></div></li>
-  <li class="in" style="--i: 5"><Ph name="buildings" /><div><h3>Plusieurs filières</h3><p>Un établissement entier, avec l’autorisation de la CNDP.</p></div></li>
-  <li class="in" style="--i: 6"><Ph name="wheelchair" /><div><h3>Accessibilité</h3><p>Lecteurs d’écran, essais avec de vrais utilisateurs.</p></div></li>
-</ol>
-</div>
-<p class="limit in" style="--i: 7">Limites actuelles : le téléphone et le PC partagent le même réseau local, et le scan du code QR est simulé.</p>
+<Phone class="in" style="--i: 2" clip="eleve-biometrie" :w="292" />
 </div>
 
 <!--
-Dire les limites avant que le jury les trouve : le réseau local et le code QR simulé.
+Deux mondes séparés. Le cloud garde les données de cours, dans la région de Madrid. La biométrie reste sur le réseau local.
 
-Se passer du PC est la première étape : les deux modèles de visage tournent déjà sur le téléphone, il reste la comparaison et la transcription.
+À droite, l’étudiant retire puis redonne son accord. Sans accord, il est pointé à la main ou par code QR.
+
+checkedByHuman vaut true dès que le professeur valide. Seul le statut « absent » écrit à l’ouverture de la séance vaut false.
+
+Si le PC est éteint au moment du retrait, l’application prévient que l’empreinte n’a pas été effacée.
+
+Si le jury interroge sur la CNDP : la délibération 478-2013 encadre la biométrie pour le contrôle d’accès. Elle exige une autorisation préalable, écarte par défaut les bases d’empreintes et l’identification, et exclut le suivi du temps de présence des employés. Notre version est un prototype pédagogique.
+-->
+
+---
+part: confiance
+title: Ce qui passe sur le réseau
+clicks: 1
+---
+
+<Capture />
+
+<!--
+Le script écoute le port 8000 et garde tout en mémoire, sans rien écrire.
+
+Visage : des identifiants, une position et 128 nombres par visage. Aucune image, aucun nom. Le service IA n’a aucun accès à Firebase.
+
+Clic. Voix : le son et la liste des noms partent vers le PC, parce que les noms aident Whisper à les reconnaître. Ils ne sortent pas du réseau local et ne sont pas enregistrés. C’est une limite à dire nous-mêmes.
+-->
+
+---
+part: confiance
+title: Résultats
+---
+
+<div class="results">
+  <p class="in" style="--i: 1"><b>3</b><span>espaces et quatre façons de pointer. L’application va de la connexion au procès-verbal.</span></p>
+  <p class="in" style="--i: 2"><b><Count :to="301" /></b><span>tests automatisés passent, dont 65 sur la base et 29 sur les accès dans l’application.</span></p>
+  <p class="in" style="--i: 3"><b>2</b><span>contrôles sur chaque profil : un enseignant ne lit que ses classes, dans la base comme dans l’application.</span></p>
+  <p class="in" style="--i: 4"><b>0</b><span>photo, vidéo ou empreinte dans le cloud. La biométrie reste sur le PC de la salle.</span></p>
+  <p class="in" style="--i: 5"><b>0</b><span>clé de compte de service dans Git, vérifié sur toutes les branches.</span></p>
+  <p class="in" style="--i: 6"><b>1</b><span>professeur derrière chaque présence. L’IA propose, il valide.</span></p>
+</div>
+
+<!--
+À lire directement à l’écran, une ligne à la fois.
+-->
+
+---
+part: confiance
+title: Perspectives
+---
+
+<div class="outlook">
+<div class="card in" style="--i: 1">
+<h2>Avant la mise en production</h2>
+<ul>
+  <li><Ph name="lock" /><p><strong>Chiffrer</strong> les échanges avec le PC en HTTPS, et la base d’empreintes.</p></li>
+  <li><Ph name="shield" /><p><strong>Vérifier</strong> l’identité du professeur côté service IA. La clé actuelle est facultative.</p></li>
+  <li><Ph name="eye" /><p><strong>Limiter</strong> chaque enseignant aux présences de ses séances. Aujourd’hui, il peut lire toutes les présences.</p></li>
+  <li><Ph name="trash" /><p><strong>Retirer</strong> deux anciennes routes du service IA qui acceptent encore des images.</p></li>
+  <li><Ph name="seal" /><p><strong>Demander</strong> l’autorisation de la CNDP.</p></li>
+</ul>
+</div>
+<div class="then">
+<h2 class="in" style="--i: 2">Ensuite</h2>
+<ul>
+  <li class="in" style="--i: 3"><Ph name="phone" /><p><strong>Se passer du PC</strong> : comparer et transcrire sur le téléphone, même hors ligne.</p></li>
+  <li class="in" style="--i: 4"><Ph name="qr" /><p><strong>Lire le code QR</strong> avec l’appareil photo de l’étudiant. Le scan est encore simulé.</p></li>
+  <li class="in" style="--i: 5"><Ph name="trend" /><p><strong>Suivre l’assiduité</strong> par classe, avec des alertes pour l’administration.</p></li>
+  <li class="in" style="--i: 6"><Ph name="buildings" /><p><strong>Ouvrir à d’autres filières</strong>, après des essais avec de vrais utilisateurs et un travail sur l’accessibilité.</p></li>
+</ul>
+</div>
+</div>
+
+<!--
+À lire directement à l’écran : la colonne de gauche, puis celle de droite.
+
+Les cinq points de gauche viennent de l’audit. Les dire avant que le jury les trouve.
 -->
 
 ---
