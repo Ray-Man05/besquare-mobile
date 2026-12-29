@@ -22,7 +22,7 @@ layout: cover
   <div class="names in" style="--i: 4"><span>Rayane Jaouhari</span><span>Mafuleti Luwi</span><span>Mohamed Aniss Hach</span><span>Salmane Elouzi</span><span>Walid Idrissi Labkhati</span></div>
 </div>
 <div class="band"><img src="/logos/uca.png" alt="Université Cadi Ayyad"><img src="/logos/irisi.png" alt="IRISI"><img src="/logos/fst.png" alt="FST Marrakech"></div>
-<Phone class="hero behind in" style="--i: 3" shot="eleve_home" :w="292" :rx="5" :ry="26" :rz="-4" float />
+<Phone class="hero behind in" style="--i: 3" shot="eleve_walid" :w="292" :rx="5" :ry="26" :rz="-4" float />
 <Phone class="hero main in" style="--i: 2" clip="prof-accueil" :w="338" :rx="5" :ry="-21" :rz="3" float loop />
 
 <!--
@@ -705,7 +705,7 @@ bare: true
 
 <div class="family">
   <div class="in" style="--i: 3"><p>Rayane Jaouhari</p><Phone shot="prof_home" :w="196" /></div>
-  <div class="in" style="--i: 4"><p>Mohamed Aniss Hach</p><Phone shot="eleve_home" :w="196" /></div>
+  <div class="in" style="--i: 4"><p>Mohamed Aniss Hach</p><Phone shot="admin_home" :w="196" /></div>
   <div class="in" style="--i: 5"><p>Walid Idrissi Labkhati</p><Phone shot="historique" :w="196" /></div>
   <div class="in" style="--i: 6"><p>Mafuleti Luwi</p><Phone shot="scan" :w="196" /></div>
   <div class="in" style="--i: 7"><p>Salmane Elouzi</p><Phone shot="dark_eleve" :w="196" /></div>
