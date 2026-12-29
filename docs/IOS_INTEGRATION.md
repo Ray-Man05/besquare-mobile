@@ -41,7 +41,7 @@ tant que `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform
 | R1 | Cible iOS 15.0 inférieure au minimum d'une dépendance Firebase | construire ; si `pod install` ou Xcode signale un minimum plus élevé, relever `IPHONEOS_DEPLOYMENT_TARGET` partout. Minimum exact : [INCONNU] |
 | R2 | `keychain-error` de Firebase Auth sur simulateur ou sans partage de trousseau | connexion ; si l'erreur apparaît, ajouter la capacité « Keychain Sharing » dans Xcode (crée un `.entitlements`) |
 | R3 | La seconde instance Firebase utilisée pour créer un compte (`_createAccount`, `lib/state/app_state.dart:527`) remplace la session de l'admin ou ne se supprime pas proprement | connecté en admin, créer un utilisateur ; l'admin doit rester connecté, l'utilisateur créé doit pouvoir se connecter |
-| R4 | La clé API restreinte refuse le bundle iOS | ajouter `com.fstmarrakech.smartAbsence` aux applications autorisées de la clé (README §9.2, point 11) |
+| R4 | La clé API restreinte refuse le bundle iOS | ajouter `com.fstmarrakech.smartAbsence` aux applications autorisées de la clé (`SETUP_ET_IAM.md` §5.4) |
 | R5 | L'app iOS n'est pas enregistrée dans le projet Firebase utilisé | vérifier la page « Vos applications » ; sinon l'enregistrer avec ce bundle exactement, puis relancer `flutterfire configure` |
 | R6 | Signature impossible sans équipe | choisir une équipe dans Xcode (Apple ID gratuit : appareil de test, durée limitée) |
 | R7 | Mise en page : encoche, zone sûre, clavier | passer chaque écran sur un iPhone avec encoche |

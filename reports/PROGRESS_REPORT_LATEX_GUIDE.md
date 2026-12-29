@@ -94,7 +94,7 @@ Une capture « avant / après » par scénario S07–S10 est préférable à deu
 | F02 | Firestore → `users/<uid>` d'un étudiant | `classeId`, `groupe`, `role` | — |
 | F03 | Firestore → `classes/cl1` | `profIds`, `studentIds` | — |
 | F04 | Firestore → onglet Règles | date de publication, premières lignes `users` | — |
-| F05 | IAM et administration → IAM | rôles minimaux du README §9.3 | e-mails des membres |
+| F05 | IAM et administration → IAM | rôles minimaux de `docs/SETUP_ET_IAM.md` §5 | e-mails des membres |
 | F06 | IAM → Comptes de service | `besquare-seed`, `besquare-migrate` | **aucune clé** |
 | F07 | Paramètres du projet → Vos applications | applications Android et iOS | clés |
 
