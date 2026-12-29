@@ -21,7 +21,7 @@ layout: cover
   <p class="what in" style="--i: 3">Visage, voix, code QR ou appel manuel : l’application propose, le professeur valide.</p>
   <div class="names in" style="--i: 4"><span>Rayane Jaouhari</span><span>Mafuleti Luwi</span><span>Mohamed Aniss Hach</span><span>Salmane Elouzi</span><span>Walid Idrissi Labkhati</span></div>
 </div>
-<div class="band"><img src="/logos/uca.png" alt="Université Cadi Ayyad"><img src="/logos/irisi.png" alt="IRISI"><img src="/logos/fst.png" alt="FST Marrakech"></div>
+<div class="band"><img src="/logos/besquare.svg" alt="BeSquare"><i /><img src="/logos/uca.png" alt="Université Cadi Ayyad"><img src="/logos/irisi.png" alt="IRISI"><img src="/logos/fst.png" alt="FST Marrakech"></div>
 <Phone class="hero behind in" style="--i: 3" shot="eleve_walid" :w="292" :rx="5" :ry="26" :rz="-4" float />
 <Phone class="hero main in" style="--i: 2" clip="prof-accueil" :w="338" :rx="5" :ry="-21" :rz="3" float loop />
 
