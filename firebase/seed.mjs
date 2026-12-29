@@ -51,7 +51,7 @@ const student = (id, prenom, nom, email, groupe, matricule, biometricConsent) =>
 
 const users = [
   staff('a1', 'admin', 'Admin', 'Scolarité', 'admin@example.ma', 'ADM-001'),
-  staff('u1', 'prof', 'Prof. Omar', 'Bourkoukou', 'prof@example.ma', 'ENS-101'),
+  staff('u1', 'prof', 'Prof. Outmane', 'Bourkoukou', 'prof@example.ma', 'ENS-101'),
   staff('u2', 'prof', 'Prof. Nadia', 'Benbrahim', 'benbrahim@example.ma', 'ENS-102'),
   student('e1', 'Salmane', 'Elouzi', 'salmane@example.ma', L3_INFO, '2026001', true),
   student('e2', 'Mohamed Aniss', 'Hach', 'aniss@example.ma', L3_INFO, '2026002', true),
@@ -196,7 +196,7 @@ const notifications = [
     userId: 'e1',
     type: 'decision',
     title: 'Réclamation acceptée',
-    body: 'Votre réclamation pour TP Bases de Données a été acceptée par Prof. Omar Bourkoukou.',
+    body: 'Votre réclamation pour TP Bases de Données a été acceptée par Prof. Outmane Bourkoukou.',
     entityId: 'r3',
     read: true,
     createdAt: at(4, 16, 5),

@@ -64,7 +64,7 @@ Future<void> _seed(FakeFirebaseFirestore db) async {
   });
   await db.collection('users').doc('prof').set({
     'nom': 'Bourkoukou',
-    'prenom': 'Omar',
+    'prenom': 'Outmane',
     'email': 'prof@example.ma',
     'role': 'prof',
     'groupe': null,
