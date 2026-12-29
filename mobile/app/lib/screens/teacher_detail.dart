@@ -23,9 +23,10 @@ class TeacherDetail extends StatelessWidget {
     final p = state.userById(prof.id) ?? prof;
     final seances = state.sessionsForProf(p.id);
     final seanceIds = {for (final s in seances) s.id};
-    final rate = attendanceRate(
-      state.presences.where((x) => seanceIds.contains(x.seanceId)),
-    );
+    final rate = attendanceRate([
+      for (final s in seances)
+        if (s.estFermee) ...state.presencesForSession(s.id),
+    ]);
     final pending = state.reclamations
         .where((r) => r.statut == 'pending' && seanceIds.contains(r.seanceId))
         .length;

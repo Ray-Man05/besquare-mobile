@@ -6,11 +6,11 @@ import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../models/seance.dart';
-import '../services/pdf_export_service.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/ui.dart';
 import '../widgets/app_icons.dart';
+import 'session_details.dart';
 
 class SessionHistory extends StatefulWidget {
   const SessionHistory({super.key});
@@ -96,47 +96,6 @@ class _SessionHistoryState extends State<SessionHistory> {
     );
   }
 
-  Future<void> _exportPdf(AppState state, Seance seance) async {
-    final classe = state.classById(seance.classeId);
-    if (classe == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Classe introuvable pour cette séance.')),
-      );
-      return;
-    }
-
-    final prof = state.userById(seance.profId) ?? state.currentUser;
-    if (prof == null) return;
-
-    final students = state.studentsInClass(seance.classeId);
-    final presenceOf = {
-      for (final p in state.presencesForSession(seance.id)) p.etudiantId: p,
-    };
-
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Génération du rapport PDF en cours…'),
-        duration: Duration(seconds: 1),
-      ),
-    );
-
-    try {
-      await PdfExportService.exportAndPrint(
-        seance: seance,
-        classe: classe,
-        prof: prof,
-        students: students,
-        presences: presenceOf,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Erreur lors de la création du PDF : $e')),
-      );
-    }
-  }
-
   Widget _seanceCard(AppState state, Seance seance) {
     final presences = state.presencesForSession(seance.id);
     final classe = state.classById(seance.classeId);
@@ -220,7 +179,7 @@ class _SessionHistoryState extends State<SessionHistory> {
                             Icons.picture_as_pdf_outlined,
                             size: 18,
                           ),
-                          onPressed: () => _exportPdf(state, seance),
+                          onPressed: () => exportSessionPdf(context, seance),
                         ),
                       ],
                     ],

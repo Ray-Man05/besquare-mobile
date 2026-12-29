@@ -18,6 +18,7 @@ import 'screens/teacher_dashboard.dart';
 import 'screens/teacher_detail.dart';
 import 'state/app_state.dart';
 import 'widgets/app_theme.dart';
+import 'widgets/ui.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +46,24 @@ class SmartAbsenceApp extends StatelessWidget {
           // Respecte la taille de texte système, plafonnée pour ne pas casser les mises en page.
           builder: (context, child) => MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.3,
-            child: child!,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: child!),
+                if (state.syncError != null)
+                  Material(
+                    child: SafeArea(
+                      top: false,
+                      minimum: const EdgeInsets.all(12),
+                      child: InfoBanner(
+                        color: cWarning(context),
+                        background: cWarningSoft(context),
+                        text: 'Données non actualisées. ${state.syncError}',
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
           home: const _AuthGate(),
           routes: {

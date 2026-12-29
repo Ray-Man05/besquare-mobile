@@ -3,19 +3,18 @@ library;
 /// Figure 5.5 — Détails d'une séance : pointage manuel, IA faciale, STT vocal, QR code et fermeture.
 import 'dart:isolate';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
 import '../face/on_device_face_engine.dart';
-import '../models/classe.dart';
 import '../models/presence.dart';
 import '../models/reclamation.dart';
 import '../models/seance.dart';
 import '../models/user.dart';
 import '../services/ai_service_client.dart';
-import '../services/ai_service_config.dart';
 import '../services/ai_service_models.dart';
 import '../services/camera_capture_service.dart';
 import '../services/pdf_export_service.dart';
@@ -64,6 +63,43 @@ Future<List<ScanEmbeddingFrame>> _embedFrames(List<Uint8List> frames) async {
   });
 }
 
+/// Génère le PV de la séance puis ouvre le partage du système.
+Future<void> exportSessionPdf(BuildContext context, Seance seance) async {
+  final state = context.read<AppState>();
+  final messenger = ScaffoldMessenger.of(context);
+  final classe = state.classById(seance.classeId);
+  final students = state.studentsInSession(seance);
+  if (classe == null || students.isEmpty) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Export impossible : aucun étudiant lisible.'),
+      ),
+    );
+    return;
+  }
+  messenger.showSnackBar(
+    const SnackBar(
+      content: Text('Génération du rapport PDF en cours…'),
+      duration: Duration(seconds: 1),
+    ),
+  );
+  try {
+    await PdfExportService.exportAndPrint(
+      seance: seance,
+      classe: classe,
+      prof: state.userById(seance.profId),
+      students: students,
+      presences: {
+        for (final p in state.presencesForSession(seance.id)) p.etudiantId: p,
+      },
+    );
+  } catch (e) {
+    messenger.showSnackBar(
+      SnackBar(content: Text('Erreur lors de la création du PDF : $e')),
+    );
+  }
+}
+
 class SessionDetails extends StatefulWidget {
   final Seance seance;
 
@@ -76,47 +112,6 @@ class SessionDetails extends StatefulWidget {
 class _SessionDetailsState extends State<SessionDetails> {
   String _statusFilter = 'all'; // 'all' ou une clé de _statuts
 
-  Future<void> _exportPdf(
-    AppState state,
-    Seance seance,
-    Classe? classe,
-    List<User> students,
-    Map<String, Presence> presenceOf,
-  ) async {
-    if (classe == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Classe introuvable pour cette séance.')),
-      );
-      return;
-    }
-
-    final prof = state.userById(seance.profId) ?? state.currentUser;
-    if (prof == null) return;
-
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Génération du rapport PDF en cours…'),
-        duration: Duration(seconds: 1),
-      ),
-    );
-
-    try {
-      await PdfExportService.exportAndPrint(
-        seance: seance,
-        classe: classe,
-        prof: prof,
-        students: students,
-        presences: presenceOf,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text('Erreur lors de la création du PDF : $e')),
-      );
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
@@ -126,7 +121,7 @@ class _SessionDetailsState extends State<SessionDetails> {
     if (me?.role == 'etudiant') return _studentView(state, seance, me!);
 
     final classe = state.classById(seance.classeId);
-    final students = state.studentsInClass(seance.classeId);
+    final students = state.studentsInSession(seance);
     final presenceOf = {
       for (final p in state.presencesForSession(seance.id)) p.etudiantId: p,
     };
@@ -151,7 +146,7 @@ class _SessionDetailsState extends State<SessionDetails> {
           HeaderIconButton(
             icon: Icons.picture_as_pdf_outlined,
             tooltip: 'Exporter le rapport PDF',
-            onPressed: () => _exportPdf(state, seance, classe, students, presenceOf),
+            onPressed: () => exportSessionPdf(context, seance),
           ),
           const SizedBox(width: 8),
         ],
@@ -189,12 +184,11 @@ class _SessionDetailsState extends State<SessionDetails> {
                     child: _ToolButton(
                       icon: AppIcons.microphone,
                       label: 'Appel vocal',
-                      onPressed: () =>
-                          showVoiceRollCallSheet(
-                            context,
-                            seance: seance,
-                            students: students,
-                          ),
+                      onPressed: () => showVoiceRollCallSheet(
+                        context,
+                        seance: seance,
+                        students: students,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -280,7 +274,6 @@ class _SessionDetailsState extends State<SessionDetails> {
   // de pointage, sans les autres étudiants et sans fermeture de séance.
   Widget _studentView(AppState state, Seance seance, User me) {
     final classe = state.classById(seance.classeId);
-    final prof = state.userById(seance.profId);
     final p = state.presenceFor(seance.id, me.id);
     // Réclamations triées de la plus récente à la plus ancienne.
     final claim = state
@@ -290,7 +283,7 @@ class _SessionDetailsState extends State<SessionDetails> {
     // Même règle que le dialogue : pas de doublon d'une réclamation en attente ou acceptée.
     final canClaim =
         p != null &&
-        isClaimable(p) &&
+        isClaimable(p, seance) &&
         (claim == null || claim.statut == 'rejected');
 
     return Scaffold(
@@ -319,19 +312,6 @@ class _SessionDetailsState extends State<SessionDetails> {
                     if (seance.salle != null) seance.salle!,
                   ].join(' · '),
                 ),
-                if (prof != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    prof.nomComplet,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w400,
-                      color: _headerSoft,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
@@ -361,8 +341,10 @@ class _SessionDetailsState extends State<SessionDetails> {
               ),
             ),
           if (claim == null && !canClaim)
-            const InfoBanner(
-              text: 'Seules les absences et retards sont contestables.',
+            InfoBanner(
+              text: seance.estOuverte
+                  ? 'Réclamation possible une fois la séance terminée.'
+                  : 'Seules les absences et retards sont contestables.',
             ),
         ],
       ),
@@ -691,7 +673,7 @@ class _SessionDetailsState extends State<SessionDetails> {
   Future<void> _confirmClose(AppState state, Seance seance, int absents) async {
     final message = absents == 0
         ? 'Cette action est définitive.'
-        : '${pluralCount(absents, 'absent')} sera notifié. '
+        : '${pluralCount(absents, 'absent sera notifié', 'absents seront notifiés')}. '
               'Cette action est définitive.';
     final confirmed = await showDialog<bool>(
       context: context,
@@ -717,19 +699,16 @@ class _SessionDetailsState extends State<SessionDetails> {
     if (confirmed != true) return;
     if (!mounted) return;
     HapticFeedback.mediumImpact();
-    save(context, state.closeSession(seance.id));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          absents == 0
-              ? 'Séance terminée.'
-              : 'Séance terminée. ${pluralCount(absents, 'absent')} notifié${absents > 1 ? 's' : ''}.',
-        ),
-      ),
+    save(
+      context,
+      state.closeSession(seance.id),
+      done: absents == 0
+          ? 'Séance terminée.'
+          : 'Séance terminée. ${pluralCount(absents, 'absent notifié', 'absents notifiés')}.',
     );
   }
 
-  // Ligne cochable commune aux deux simulations : source + mini-anneau de confiance.
+  // Ligne cochable du scan facial : source + mini-anneau de confiance.
   Widget _checkRow(
     User student,
     bool value,
@@ -807,31 +786,77 @@ class _SessionDetailsState extends State<SessionDetails> {
       return;
     }
 
-    final config = AiServiceConfig.lan(state.aiServerHost);
-    final client = AiServiceClient(
-      baseUrl: config.baseUrl,
-      apiKey: config.apiKey,
-    );
+    final client = AiServiceClient(host: state.aiServerHost);
     final captureService = CameraCaptureService();
 
     // --- État du flux de scan (persiste à travers setSheetState) ---
     var phase = _ScanPhase.capture;
-    List<Uint8List> capturedFrames = [];
-    ScanResponse? scanResult;
+    var proposalById = const <String, Proposal>{};
     final Map<String, bool> selected = {
       for (final s in optedInStudents) s.id: false,
     };
-    bool isLoading = false;
+    bool saving = false;
     String? error;
+
+    // Étapes communes à la vidéo et aux photos. [capture] rend null si l'enseignant annule.
+    Future<void> runScan(
+      BuildContext ctx,
+      StateSetter setSheetState,
+      Future<List<Uint8List>?> Function() capture,
+    ) async {
+      void backToCapture(String? message) => setSheetState(() {
+        phase = _ScanPhase.capture;
+        error = message;
+      });
+
+      setSheetState(() => phase = _ScanPhase.scanning);
+      try {
+        final images = await capture();
+        if (!ctx.mounted) return;
+        if (images == null) return backToCapture(null);
+        if (images.isEmpty) return backToCapture('Aucune image à analyser.');
+        final frames = await _embedFrames(images);
+        if (!ctx.mounted) return;
+        final result = await client.scanEmbeddings(
+          sessionId: seance.id,
+          classId: seance.classeId,
+          studentIds: [for (final s in optedInStudents) s.id],
+          modelVersion: OnDeviceFaceEngine.modelVersion,
+          frames: frames,
+        );
+        if (!ctx.mounted) return;
+        setSheetState(() {
+          proposalById = {for (final p in result.proposals) p.studentId: p};
+          // Pré-sélectionner les propositions acceptées
+          for (final p in result.proposals) {
+            selected[p.studentId] = p.accepted;
+          }
+          phase = _ScanPhase.results;
+        });
+      } catch (e) {
+        if (ctx.mounted) backToCapture(e.toString());
+      }
+    }
+
+    Future<List<Uint8List>?> captureVideo() async {
+      final path = await captureService.pickVideoFile(maxDurationSeconds: 30);
+      if (path == null) return null;
+      try {
+        return await VideoFrameExtractor().extractFrames(path: path);
+      } finally {
+        await captureService.deleteVideoFile(path);
+      }
+    }
+
+    // L'extraction des images d'une vidéo n'existe que côté Android (MainActivity.kt).
+    final canScanVideo = defaultTargetPlatform == TargetPlatform.android;
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final countSelected =
-              selected.values.where((v) => v).length;
-          final rejections = scanResult?.framesRejected ?? [];
+          final countSelected = selected.values.where((v) => v).length;
 
           return DraggableScrollableSheet(
             initialChildSize: 0.85,
@@ -842,10 +867,7 @@ class _SessionDetailsState extends State<SessionDetails> {
               children: [
                 SheetHeader(
                   title: 'Scan facial',
-                  subtitle: pluralCount(
-                    optedInStudents.length,
-                    'consentement',
-                  ),
+                  subtitle: pluralCount(optedInStudents.length, 'consentement'),
                   onClose: () => Navigator.pop(ctx),
                   onInfo: () => showInfoDialog(
                     ctx,
@@ -871,179 +893,59 @@ class _SessionDetailsState extends State<SessionDetails> {
                           child: Column(
                             children: [
                               Icon(
-                                Icons.videocam,
+                                canScanVideo
+                                    ? Icons.videocam
+                                    : Icons.camera_alt,
                                 size: 64,
                                 color: cPrimary(context),
                               ),
                               const SizedBox(height: 12),
-                              const Text(
-                                'Scanner la classe en vidéo',
-                                style: TextStyle(
+                              Text(
+                                canScanVideo
+                                    ? 'Scanner la classe en vidéo'
+                                    : 'Scanner la classe en photos',
+                                style: const TextStyle(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              const Text(
-                                'Vidéo 30 s max · analyse sur le téléphone',
+                              Text(
+                                canScanVideo
+                                    ? 'Vidéo 30 s max · analyse sur le téléphone'
+                                    : 'Analyse sur le téléphone',
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 14,
                                   color: Colors.grey,
                                 ),
                               ),
                               const SizedBox(height: 20),
-                              SizedBox(
-                                width: double.infinity,
-                                child: ElevatedButton.icon(
-                                  onPressed: isLoading
-                                      ? null
-                                      : () async {
-                                          setSheetState(() {
-                                            phase = _ScanPhase.scanning;
-                                            isLoading = true;
-                                            error = null;
-                                          });
-                                          try {
-                                            final videoPath = await captureService
-                                                .pickVideoFile(
-                                              maxDurationSeconds: 30,
-                                            );
-                                            if (!ctx.mounted) return;
-                                            if (videoPath == null) {
-                                              setSheetState(() {
-                                                phase = _ScanPhase.capture;
-                                                isLoading = false;
-                                              });
-                                              return;
-                                            }
-                                            List<Uint8List> frames;
-                                            try {
-                                              frames = await VideoFrameExtractor()
-                                                  .extractFrames(
-                                                path: videoPath,
-                                                maxFrames: 8,
-                                              );
-                                            } finally {
-                                              await captureService
-                                                  .deleteVideoFile(videoPath);
-                                            }
-                                            if (!ctx.mounted) return;
-                                            if (frames.isEmpty) {
-                                              setSheetState(() {
-                                                phase = _ScanPhase.capture;
-                                                isLoading = false;
-                                                error =
-                                                    'Aucune image extraite de la vidéo.';
-                                              });
-                                              return;
-                                            }
-                                            final embeddingFrames =
-                                                await _embedFrames(frames);
-                                            if (!ctx.mounted) return;
-                                            final roster = optedInStudents
-                                                .map((s) => s.id)
-                                                .toList();
-                                            scanResult = await client
-                                                .scanEmbeddings(
-                                              sessionId: seance.id,
-                                              classId: seance.classeId,
-                                              studentIds: roster,
-                                              modelVersion:
-                                                  OnDeviceFaceEngine.modelVersion,
-                                              frames: embeddingFrames,
-                                            );
-                                            if (!ctx.mounted) return;
-                                            // Pré-sélectionner les propositions acceptées
-                                            final proposals =
-                                                scanResult?.proposals ?? [];
-                                            for (final p in proposals) {
-                                              selected[p.studentId] =
-                                                  p.accepted;
-                                            }
-                                            setSheetState(() {
-                                              phase = _ScanPhase.results;
-                                              isLoading = false;
-                                            });
-                                          } catch (e) {
-                                            if (!ctx.mounted) return;
-                                            setSheetState(() {
-                                              phase = _ScanPhase.capture;
-                                              isLoading = false;
-                                              error = e.toString();
-                                            });
-                                          }
-                                        },
-                                  icon: const Icon(Icons.videocam),
-                                  label: const Text('Enregistrer une vidéo'),
+                              if (canScanVideo) ...[
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () => runScan(
+                                      ctx,
+                                      setSheetState,
+                                      captureVideo,
+                                    ),
+                                    icon: const Icon(Icons.videocam),
+                                    label: const Text('Enregistrer une vidéo'),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 12),
+                                const SizedBox(height: 12),
+                              ],
                               SizedBox(
                                 width: double.infinity,
                                 child: OutlinedButton.icon(
-                                  onPressed: isLoading
-                                      ? null
-                                      : () async {
-                                          setSheetState(() {
-                                            phase = _ScanPhase.scanning;
-                                            isLoading = true;
-                                            error = null;
-                                          });
-                                          try {
-                                            capturedFrames =
-                                                await captureService
-                                                    .captureMultiple(
-                                              count: 8,
-                                            );
-                                            if (!ctx.mounted) return;
-                                            if (capturedFrames.isEmpty) {
-                                              setSheetState(() {
-                                                phase = _ScanPhase.capture;
-                                                isLoading = false;
-                                                error =
-                                                    'Aucune photo capturée.';
-                                              });
-                                              return;
-                                            }
-                                            final embeddingFrames =
-                                                await _embedFrames(
-                                              capturedFrames,
-                                            );
-                                            if (!ctx.mounted) return;
-                                            final roster = optedInStudents
-                                                .map((s) => s.id)
-                                                .toList();
-                                            scanResult = await client
-                                                .scanEmbeddings(
-                                              sessionId: seance.id,
-                                              classId: seance.classeId,
-                                              studentIds: roster,
-                                              modelVersion:
-                                                  OnDeviceFaceEngine.modelVersion,
-                                              frames: embeddingFrames,
-                                            );
-                                            if (!ctx.mounted) return;
-                                            // Pré-sélectionner les propositions acceptées
-                                            final proposals =
-                                                scanResult?.proposals ?? [];
-                                            for (final p in proposals) {
-                                              selected[p.studentId] =
-                                                  p.accepted;
-                                            }
-                                            setSheetState(() {
-                                              phase = _ScanPhase.results;
-                                              isLoading = false;
-                                            });
-                                          } catch (e) {
-                                            if (!ctx.mounted) return;
-                                            setSheetState(() {
-                                              phase = _ScanPhase.capture;
-                                              isLoading = false;
-                                              error = e.toString();
-                                            });
-                                          }
-                                        },
+                                  onPressed: () => runScan(
+                                    ctx,
+                                    setSheetState,
+                                    () => captureService.captureMultiple(
+                                      count: 8,
+                                    ),
+                                  ),
                                   icon: const Icon(Icons.camera_alt),
                                   label: const Text('Capturer 8 photos'),
                                 ),
@@ -1085,10 +987,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                         Padding(
                           padding: _h20,
                           child: Text(
-                            pluralCount(
-                              scanResult?.proposals.length ?? 0,
-                              'proposition',
-                            ),
+                            pluralCount(proposalById.length, 'proposition'),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -1105,43 +1004,19 @@ class _SessionDetailsState extends State<SessionDetails> {
                         ),
                         const SizedBox(height: 12),
                         ...optedInStudents.map((s) {
-                          final proposalById = { for (final p in scanResult?.proposals ?? []) p.studentId: p };
-                          final proposal = proposalById[s.id] ?? Proposal(
-                            studentId: s.id,
-                            bestDistance: 0,
-                            bestScore: 0,
-                            hits: 0,
-                            framesProcessed: 0,
-                            margin: 0,
-                            accepted: false,
-                          );
-                          final isDetected = proposal.hits > 0;
+                          final score = proposalById[s.id]?.bestScore;
                           return _checkRow(
                             s,
                             selected[s.id] ?? false,
-                            isDetected
-                                ? 'Détecté (${(proposal.bestScore * 100).round()}%)'
-                                : 'Non détecté',
-                            isDetected ? proposal.bestScore : 0.0,
+                            score == null
+                                ? 'Non détecté'
+                                : 'Détecté (${(score * 100).round()}%)',
+                            score ?? 0,
                             (v) => setSheetState(
                               () => selected[s.id] = v ?? false,
                             ),
                           );
                         }),
-                        if (rejections.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Padding(
-                            padding: _h20,
-                            child: Text(
-                              'Photos rejetées : '
-                                  '${rejections.map((r) => r.reason).join(', ')}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.orange,
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
                     ],
                   ),
@@ -1150,70 +1025,53 @@ class _SessionDetailsState extends State<SessionDetails> {
                   phase == _ScanPhase.capture
                       ? 'Fermer'
                       : 'Valider · $countSelected',
-                  phase == _ScanPhase.results && countSelected > 0
-                      ? () async {
-                          setSheetState(() => isLoading = true);
-                          try {
-                            final validated = <String, double>{};
-                            selected.forEach((id, isSel) {
-                              if (isSel) {
-                                final proposalById = { for (final p in scanResult?.proposals ?? []) p.studentId: p };
-                                final proposal = proposalById[id] ?? Proposal(
-                                  studentId: id,
-                                  bestDistance: 0,
-                                  bestScore: 0.95,
-                                  hits: 1,
-                                  framesProcessed: 1,
-                                  margin: 1,
-                                  accepted: true,
-                                );
-                                validated[id] = proposal.bestScore;
-                              }
-                            });
-                            HapticFeedback.lightImpact();
-                            await save(
-                              context,
-                              state.applyBatchPresences(
-                                seanceId: seance.id,
-                                validatedStudentScores: validated,
-                                methode: 'face',
-                                modelVersion: OnDeviceFaceEngine.modelVersion,
-                              ),
-                            );
-                            if (!mounted) return;
-                            Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  validated.length == 1
-                                      ? 'Présence enregistrée.'
-                                      : '${validated.length} présences enregistrées.',
-                                ),
-                              ),
-                            );
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              setSheetState(() => isLoading = false);
-                            }
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Erreur lors de l\'enregistrement : $e',
-                                ),
-                                backgroundColor: Colors.red,
-                              ),
-                            );
-                          }
+                  switch (phase) {
+                    _ScanPhase.capture => () => Navigator.pop(ctx),
+                    _ScanPhase.results when countSelected > 0 && !saving => () async {
+                      // Score null : coché à la main, l'IA ne l'a pas reconnu.
+                      final validated = <String, double?>{
+                        for (final MapEntry(key: id, value: checked)
+                            in selected.entries)
+                          if (checked) id: proposalById[id]?.bestScore,
+                      };
+                      final messenger = ScaffoldMessenger.of(context);
+                      setSheetState(() => saving = true);
+                      try {
+                        HapticFeedback.lightImpact();
+                        await state.applyBatchPresences(
+                          seanceId: seance.id,
+                          validatedStudentScores: validated,
+                          methode: 'face',
+                          modelVersion: OnDeviceFaceEngine.modelVersion,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              validated.length == 1
+                                  ? 'Présence enregistrée.'
+                                  : '${validated.length} présences enregistrées.',
+                            ),
+                          ),
+                        );
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          setSheetState(() => saving = false);
                         }
-                      : null,
+                        messenger.showSnackBar(
+                          SnackBar(content: Text(errorMessage(e))),
+                        );
+                      }
+                    },
+                    _ => null,
+                  },
                 ),
               ],
             ),
           );
         },
       ),
-    );
+    ).whenComplete(client.dispose);
   }
 
   // Dialog Code QR
@@ -1301,6 +1159,7 @@ class _SessionDetailsState extends State<SessionDetails> {
                 ),
                 onPressed: () {
                   HapticFeedback.lightImpact();
+                  final s = state.userById(selectedStudentId!);
                   save(
                     context,
                     state.setPresence(
@@ -1309,16 +1168,10 @@ class _SessionDetailsState extends State<SessionDetails> {
                       statut: 'present',
                       methode: 'qr',
                     ),
+                    done:
+                        'Présence QR enregistrée pour ${s?.nomComplet ?? 'l\'étudiant'}.',
                   );
                   Navigator.pop(ctx);
-                  final s = state.userById(selectedStudentId!);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'Présence QR enregistrée pour ${s?.nomComplet ?? 'l\'étudiant'}.',
-                      ),
-                    ),
-                  );
                 },
                 child: const Text('Simuler Scan'),
               ),

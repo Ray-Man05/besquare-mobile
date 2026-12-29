@@ -82,6 +82,30 @@ void main() {
     expect(result.ambiguousNames, isNotEmpty);
   });
 
+  test('flags an inexact name that is close to two students', () {
+    final result = RollCallMatcher({
+      'a': 'Mohamed Alami',
+      'b': 'Mohamed Alaoui',
+    }).match('Mohamed Alawi présent');
+
+    expect(result.matches, isEmpty);
+    expect(result.ambiguousNames, ['mohamed alawi']);
+  });
+
+  test('does not take the reply of an unrecognised name', () {
+    final result = matcher().match(
+      'Fatima Zahra Tazi. Habib Wadriri présent',
+    );
+
+    expect(result.matches['e4']?.reply, VoiceReply.none);
+  });
+
+  test('« pas présente » is an absence', () {
+    final result = matcher().match('Fatima Zahra Tazi pas présente');
+
+    expect(result.matches['e4']?.reply, VoiceReply.absent);
+  });
+
   test('ignores names outside the roster or partial first names', () {
     final result = matcher().match('Mohamed présent John Doe présent');
 

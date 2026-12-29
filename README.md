@@ -160,14 +160,14 @@ git switch fix/profile-access-classeid    # ou review/firebase-integration
 
 ```bash
 # Règles Firestore + migration (émulateur officiel téléchargé au premier lancement)
-cd firebase && npm install && npm test          # 9 + 54 tests
+cd firebase && npm install && npm test
 
 # Application Flutter
 cd ../mobile/app
 flutter pub get
-flutter analyze                                  # 17 infos « deprecated_member_use » attendues, 0 erreur
-flutter test                                     # 65 tests
-dart format --output=none lib test               # 3 fichiers hérités sont déjà non formatés
+flutter analyze                                  # infos « deprecated_member_use » attendues, 0 erreur
+flutter test                                     # compile OpenCV la première fois (long)
+dart format --output=none lib test
 ```
 
 Résultats de référence et lacunes : [`docs/firebase-profile-access-report.md`](docs/firebase-profile-access-report.md)

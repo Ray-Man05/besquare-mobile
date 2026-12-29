@@ -6,20 +6,17 @@
 /// name. Raw audio is never handled here: only the transcript text.
 library;
 
+import 'dart:math' as math;
+
 enum VoiceReply { present, absent, none }
 
 class VoiceMatch {
-  final String studentId;
   final VoiceReply reply;
 
   /// 0..1 name match confidence (higher is better).
   final double score;
 
-  const VoiceMatch({
-    required this.studentId,
-    required this.reply,
-    required this.score,
-  });
+  const VoiceMatch({required this.reply, required this.score});
 }
 
 class RollCallResult {
@@ -46,6 +43,14 @@ class RollCallMatcher {
   final Map<String, List<String>> _names;
 
   static const double _matchThreshold = 0.75;
+
+  /// An inexact name is ambiguous when another student scores this close:
+  /// "Alawi" is 0.92 from "Alami" and 0.85 from "Alaoui".
+  static const double _ambiguityMargin = 0.1;
+
+  /// The reply follows the name. Further away, it answers a name we did not
+  /// recognise.
+  static const int _replyWindow = 2;
 
   static const Map<String, String> _charMap = {
     'à': 'a',
@@ -98,6 +103,8 @@ class RollCallMatcher {
   ];
 
   static const List<List<String>> _absentPhrases = [
+    ['pas', 'present'],
+    ['pas', 'presente'],
     ['absent'],
     ['absente'],
     ['absents'],
@@ -158,8 +165,7 @@ class RollCallMatcher {
     final spans = <_NameSpan>[];
     var i = 0;
     while (i < words.length) {
-      _NameCandidate? best;
-      final tiedIds = <String>{};
+      final bestByStudent = <String, _NameCandidate>{};
       for (var len = 1; len <= maxSpan && i + len <= words.length; len++) {
         final compact = words.sublist(i, i + len).join();
         for (final entry in compactNames.entries) {
@@ -173,20 +179,19 @@ class RollCallMatcher {
           if (maxLen == 0 || minLen / maxLen < 0.6) continue;
           final score = _tokenScore(compact, name);
           if (score < _matchThreshold) continue;
-          if (best == null || score > best.score + 1e-9) {
-            best = _NameCandidate(entry.key, len, score, compact.length);
-            tiedIds
-              ..clear()
-              ..add(entry.key);
-          } else if ((score - best.score).abs() <= 1e-9 &&
-              compact.length == best.compactLength) {
-            tiedIds.add(entry.key);
+          final known = bestByStudent[entry.key];
+          if (known == null || score > known.score) {
+            bestByStudent[entry.key] = _NameCandidate(entry.key, len, score);
           }
         }
       }
-      if (best != null) {
+      if (bestByStudent.isNotEmpty) {
+        final ranked = bestByStudent.values.toList()
+          ..sort((a, b) => b.score.compareTo(a.score));
+        final best = ranked.first;
         final heard = words.sublist(i, i + best.length).join(' ');
-        if (tiedIds.length > 1) {
+        final margin = best.score == 1.0 ? 0.0 : _ambiguityMargin;
+        if (ranked.length > 1 && best.score - ranked[1].score <= margin) {
           ambiguousNames.add(heard);
           spans.add(_NameSpan(i, i + best.length, null, 0));
         } else {
@@ -202,9 +207,10 @@ class RollCallMatcher {
       final span = spans[s];
       final studentId = span.studentId;
       if (studentId == null) continue;
-      final windowEnd = s + 1 < spans.length
-          ? spans[s + 1].start
-          : words.length;
+      final windowEnd = math.min(
+        span.end + _replyWindow,
+        s + 1 < spans.length ? spans[s + 1].start : words.length,
+      );
       final reply = _replyIn(words, span.end, windowEnd);
       final existing = matches[studentId];
       final resolvedReply = reply == VoiceReply.none && existing != null
@@ -213,11 +219,7 @@ class RollCallMatcher {
       final score = existing == null
           ? span.score
           : (span.score > existing.score ? span.score : existing.score);
-      matches[studentId] = VoiceMatch(
-        studentId: studentId,
-        reply: resolvedReply,
-        score: score,
-      );
+      matches[studentId] = VoiceMatch(reply: resolvedReply, score: score);
     }
 
     return RollCallResult(matches: matches, ambiguousNames: ambiguousNames);
@@ -283,14 +285,8 @@ class _NameCandidate {
   final String studentId;
   final int length;
   final double score;
-  final int compactLength;
 
-  const _NameCandidate(
-    this.studentId,
-    this.length,
-    this.score,
-    this.compactLength,
-  );
+  const _NameCandidate(this.studentId, this.length, this.score);
 }
 
 class _NameSpan {

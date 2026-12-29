@@ -9,13 +9,20 @@ import '../state/app_state.dart';
 import 'app_theme.dart';
 import 'app_icons.dart';
 
-/// Attend une écriture Firestore ; en cas d'échec, l'erreur s'affiche en bas de
-/// l'écran et le résultat vaut null. Inutile d'attendre pour mettre l'écran à
-/// jour : l'écoute locale reçoit l'écriture tout de suite.
-Future<T?> save<T>(BuildContext context, Future<T> write) async {
+/// Attend une écriture Firestore ; [done] s'affiche une fois l'écriture acceptée.
+/// En cas d'échec, l'erreur s'affiche en bas de l'écran et le résultat vaut null.
+/// Inutile d'attendre pour mettre l'écran à jour : l'écoute locale reçoit
+/// l'écriture tout de suite.
+Future<T?> save<T>(
+  BuildContext context,
+  Future<T> write, {
+  String? done,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
-    return await write;
+    final result = await write;
+    if (done != null) messenger.showSnackBar(SnackBar(content: Text(done)));
+    return result;
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(errorMessage(e))));
     return null;
@@ -60,8 +67,6 @@ class AppCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry margin;
   final VoidCallback? onTap;
-  final Color? color;
-  final Color? borderColor;
 
   const AppCard({
     super.key,
@@ -69,8 +74,6 @@ class AppCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.margin = EdgeInsets.zero,
     this.onTap,
-    this.color,
-    this.borderColor,
   });
 
   @override
@@ -78,11 +81,11 @@ class AppCard extends StatelessWidget {
     return Padding(
       padding: margin,
       child: Material(
-        color: color ?? cSurface(context),
+        color: cSurface(context),
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: borderColor ?? cLine(context)),
+          side: BorderSide(color: cLine(context)),
         ),
         child: InkWell(
           onTap: onTap,
@@ -96,22 +99,18 @@ class AppCard extends StatelessWidget {
 /// Carte « héro » : aplat navy (--primary), texte blanc. Une seule par écran.
 class HeroCard extends StatelessWidget {
   final Widget child;
-  final EdgeInsetsGeometry padding;
-  final BorderRadius borderRadius;
 
-  const HeroCard({
-    super.key,
-    required this.child,
-    this.padding = const EdgeInsets.all(20),
-    this.borderRadius = const BorderRadius.all(Radius.circular(16)),
-  });
+  const HeroCard({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(color: kPrimary, borderRadius: borderRadius),
+      padding: const EdgeInsets.all(20),
+      decoration: const BoxDecoration(
+        color: kPrimary,
+        borderRadius: BorderRadius.all(Radius.circular(16)),
+      ),
       child: IconTheme.merge(
         data: const IconThemeData(color: Colors.white),
         child: DefaultTextStyle.merge(
@@ -275,48 +274,17 @@ class InitialAvatar extends StatelessWidget {
   }
 }
 
-/// Barre de progression arrondie.
-class AppProgressBar extends StatelessWidget {
-  final double value;
-  final Color? color;
-  final Color? trackColor;
-  final double height;
-
-  const AppProgressBar({
-    super.key,
-    required this.value,
-    this.color,
-    this.trackColor,
-    this.height = 8,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: LinearProgressIndicator(
-        value: value.clamp(0.0, 1.0),
-        minHeight: height,
-        color: color ?? cPrimary(context),
-        backgroundColor: trackColor ?? cSurfaceMuted(context),
-      ),
-    );
-  }
-}
-
 /// Rangée horizontale de filtres en pastilles. [options] = (clé, libellé).
 class FilterPills extends StatelessWidget {
   final List<(String, String)> options;
   final String selected;
   final ValueChanged<String> onSelected;
-  final EdgeInsetsGeometry padding;
 
   const FilterPills({
     super.key,
     required this.options,
     required this.selected,
     required this.onSelected,
-    this.padding = const EdgeInsets.symmetric(horizontal: 20),
   });
 
   @override
@@ -324,7 +292,7 @@ class FilterPills extends StatelessWidget {
     final primary = isDarkMode(context) ? kPrimaryButtonDark : kPrimary;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: padding,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
           for (final (key, label) in options)
@@ -403,19 +371,17 @@ class AppBottomNav extends StatelessWidget {
   }
 }
 
-/// Bouton icône discret pour les barres d'en-tête (avec badge optionnel).
+/// Bouton icône discret pour les barres d'en-tête.
 class HeaderIconButton extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
-  final int badgeCount;
 
   const HeaderIconButton({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.badgeCount = 0,
   });
 
   @override
@@ -423,11 +389,7 @@ class HeaderIconButton extends StatelessWidget {
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      icon: Badge(
-        isLabelVisible: badgeCount > 0,
-        label: Text('$badgeCount'),
-        child: Icon(icon, size: 22, color: cInk(context)),
-      ),
+      icon: Icon(icon, size: 22, color: cInk(context)),
     );
   }
 }
@@ -438,7 +400,6 @@ class SheetHeader extends StatelessWidget {
   final String? subtitle;
   final VoidCallback? onClose;
   final VoidCallback? onInfo;
-  final String infoTooltip;
 
   const SheetHeader({
     super.key,
@@ -446,7 +407,6 @@ class SheetHeader extends StatelessWidget {
     this.subtitle,
     this.onClose,
     this.onInfo,
-    this.infoTooltip = 'Informations',
   });
 
   @override
@@ -485,7 +445,7 @@ class SheetHeader extends StatelessWidget {
           ),
           if (onInfo != null)
             IconButton(
-              tooltip: infoTooltip,
+              tooltip: 'Informations',
               icon: Icon(Icons.info_outline, size: 22, color: cInkSoft(context)),
               onPressed: onInfo,
             ),
@@ -596,12 +556,9 @@ Future<void> showInfoDialog(
   );
 }
 
-/// Couleur d'un taux face au seuil (75 % par défaut) : primaire, ou danger en dessous.
-Color meterColor(
-  BuildContext context,
-  double value, {
-  double threshold = 0.75,
-}) => value < threshold ? cDanger(context) : cPrimary(context);
+/// Couleur d'un taux face au seuil de 75 % : primaire, ou danger en dessous.
+Color meterColor(BuildContext context, double value) =>
+    value < 0.75 ? cDanger(context) : cPrimary(context);
 
 /// Anneau de progression pour un ratio : arc [value] (0–1) sur une piste du même ton,
 /// repère optionnel [threshold], contenu centré [child]. Animé à l'apparition.
@@ -722,14 +679,8 @@ class _RingPainter extends CustomPainter {
 class SegmentBar extends StatelessWidget {
   final List<(int, Color)> segments;
   final double height;
-  final Color? trackColor;
 
-  const SegmentBar({
-    super.key,
-    required this.segments,
-    this.height = 8,
-    this.trackColor,
-  });
+  const SegmentBar({super.key, required this.segments, this.height = 8});
 
   @override
   Widget build(BuildContext context) {
@@ -739,7 +690,7 @@ class SegmentBar extends StatelessWidget {
       return Container(
         height: height,
         decoration: BoxDecoration(
-          color: trackColor ?? cSurfaceMuted(context),
+          color: cSurfaceMuted(context),
           borderRadius: radius,
         ),
       );
@@ -772,14 +723,12 @@ class LegendItem extends StatelessWidget {
   final Color color;
   final String value;
   final String label;
-  final Color? textColor;
 
   const LegendItem({
     super.key,
     required this.color,
     required this.value,
     required this.label,
-    this.textColor,
   });
 
   @override
@@ -798,7 +747,7 @@ class LegendItem extends StatelessWidget {
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w400,
-            color: textColor ?? cInk(context),
+            color: cInk(context),
           ),
         ),
         const SizedBox(width: 4),
@@ -807,9 +756,7 @@ class LegendItem extends StatelessWidget {
           style: TextStyle(
             fontFamily: kMonoFont,
             fontSize: 11,
-            color: (textColor ?? cInkSoft(context)).withValues(
-              alpha: textColor == null ? 1 : 0.75,
-            ),
+            color: cInkSoft(context),
           ),
         ),
       ],

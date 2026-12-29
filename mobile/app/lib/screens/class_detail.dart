@@ -126,10 +126,10 @@ class ClassDetail extends StatelessWidget {
     final students = [for (final id in c.studentIds) ?state.userById(id)];
     final seances = state.seances.where((s) => s.classeId == c.id).toList()
       ..sort((a, b) => b.debut.compareTo(a.debut));
-    final seanceIds = {for (final s in seances) s.id};
-    final rate = attendanceRate(
-      state.presences.where((p) => seanceIds.contains(p.seanceId)),
-    );
+    final rate = attendanceRate([
+      for (final s in seances)
+        if (s.estFermee) ...state.presencesForSession(s.id),
+    ]);
     final meta = TextStyle(
       fontFamily: kMonoFont,
       fontSize: 12,
@@ -170,8 +170,8 @@ class ClassDetail extends StatelessWidget {
                     Text(c.code, style: meta),
                     Flexible(
                       child: Text(
-                        ' · ${students.length} étudiant${students.length > 1 ? 's' : ''}'
-                        ' · ${profs.length} enseignant${profs.length > 1 ? 's' : ''}',
+                        ' · ${pluralCount(c.studentIds.length, 'étudiant')}'
+                        ' · ${pluralCount(c.profIds.length, 'enseignant')}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: meta,
@@ -206,13 +206,18 @@ class ClassDetail extends StatelessWidget {
           const SizedBox(height: 24),
           SectionHeader(
             title: 'Enseignants',
-            subtitle: pluralCount(profs.length, 'enseignant'),
+            subtitle: pluralCount(c.profIds.length, 'enseignant'),
           ),
           const SizedBox(height: 12),
-          if (profs.isEmpty)
+          if (c.profIds.isEmpty)
             const EmptyStateWidget(
               title: 'Aucun enseignant',
               description: 'Aucun enseignant n\'est affecté à cette classe.',
+            )
+          else if (profs.isEmpty)
+            const EmptyStateWidget(
+              title: 'Liste indisponible',
+              description: 'Vous n\'avez pas accès à ces profils.',
             )
           else
             for (final p in profs)
@@ -234,13 +239,18 @@ class ClassDetail extends StatelessWidget {
           const SizedBox(height: 16),
           SectionHeader(
             title: 'Étudiants',
-            subtitle: pluralCount(students.length, 'inscrit', 'inscrits'),
+            subtitle: pluralCount(c.studentIds.length, 'inscrit', 'inscrits'),
           ),
           const SizedBox(height: 12),
-          if (students.isEmpty)
+          if (c.studentIds.isEmpty)
             const EmptyStateWidget(
               title: 'Aucun étudiant',
               description: 'Aucun étudiant n\'est inscrit dans cette classe.',
+            )
+          else if (students.isEmpty)
+            const EmptyStateWidget(
+              title: 'Liste indisponible',
+              description: 'Vous n\'avez pas accès à ces profils.',
             )
           else
             for (final e in students)
@@ -405,15 +415,9 @@ void showClassRosterSheet(BuildContext context, Classe classe) {
                           studentIds: selectedStudents.toList(),
                           profIds: selectedProfs.toList(),
                         ),
+                        done: 'Effectif mis à jour pour ${classe.nom}',
                       );
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Effectif mis à jour pour ${classe.nom}',
-                          ),
-                        ),
-                      );
                     },
                     child: const Text('Enregistrer l\'effectif'),
                   ),

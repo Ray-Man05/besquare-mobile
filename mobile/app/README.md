@@ -23,7 +23,7 @@ Cloud Firestore for the data, synced in real time.
 | `sessions` | auto | the session's teacher |
 | `attendance` | `{sessionId}_{studentId}` | the session's teacher |
 | `complaints` | auto | the student files it, the teacher decides |
-| `notifications` | auto | teachers and admin; a student only to alert the teacher of their complaint |
+| `notifications` | auto | teachers and admin |
 
 A student only receives their own attendance, complaints and notifications.
 An account without a `users` profile can't read anything.
@@ -63,3 +63,7 @@ flutter pub get
 open -a Simulator
 flutter run
 ```
+
+The AI service address is set in the app (Paramètres → Service IA). If the service
+runs with `AI_API_KEY`, build the app with the same key:
+`flutter run --dart-define=AI_API_KEY=…`

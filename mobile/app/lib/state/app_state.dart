@@ -97,7 +97,11 @@ class AppState extends ChangeNotifier {
   List<User> _users = const [];
   List<Classe> _classes = const [];
   List<Seance> _seances = const [];
+  Map<String, Seance> _seanceById = const {};
   List<Presence> _presences = const [];
+  // Regroupées une fois par livraison : les listes demandent un total par ligne.
+  Map<String, List<Presence>> _presencesBySession = const {};
+  Map<String, List<Presence>> _presencesByStudent = const {};
   List<Reclamation> _reclamations = const [];
   List<AppNotification> _notifications = const [];
 
@@ -123,7 +127,12 @@ class AppState extends ChangeNotifier {
   String get aiServerHost => _aiServerHost;
 
   void setAiServerHost(String host) {
-    final cleaned = host.trim();
+    // L'écran affiche « http://hôte:8000 » : on accepte cette forme et on garde l'hôte.
+    final cleaned = host
+        .trim()
+        .replaceFirst(RegExp(r'^https?://'), '')
+        .split(RegExp('[:/]'))
+        .first;
     if (cleaned.isEmpty || cleaned == _aiServerHost) return;
     _aiServerHost = cleaned;
     notifyListeners();
@@ -138,6 +147,10 @@ class AppState extends ChangeNotifier {
   bool get ready => _sessionRestored && !_reloading && _pendingSnapshots == 0;
 
   User? get currentUser => _currentUser;
+
+  // Une écoute interrompue ne reprend pas seule : sans message, l'écran paraîtrait juste vide.
+  String? _syncError;
+  String? get syncError => _syncError;
 
   // Firebase Auth garde la session sur l'appareil : on la reprend au lancement.
   Future<void> _restoreSession() async {
@@ -213,7 +226,7 @@ class AppState extends ChangeNotifier {
       _classes = l;
       if (_startedRole == 'prof') _reconcileClassFeeds(uid);
     });
-    _listen('sessions', _sessionsRef, Seance.fromMap, (l) => _seances = l);
+    _listen('sessions', _sessionsRef, Seance.fromMap, _setSeances);
     // Les règles limitent un étudiant à ses documents : ses requêtes filtrent sur son uid.
     _listen(
       'attendance',
@@ -221,7 +234,7 @@ class AppState extends ChangeNotifier {
           ? _attendanceRef
           : _attendanceRef.where('etudiantId', isEqualTo: uid),
       Presence.fromMap,
-      (l) => _presences = l,
+      _setPresences,
     );
     _listen(
       'complaints',
@@ -325,15 +338,43 @@ class AppState extends ChangeNotifier {
     _users = List.unmodifiable(byId.values);
   }
 
+  void _setSeances(List<Seance> list) {
+    _seances = list;
+    _seanceById = {for (final s in list) s.id: s};
+  }
+
+  void _setPresences(List<Presence> list) {
+    _presences = list;
+    _presencesBySession = {};
+    _presencesByStudent = {};
+    for (final p in list) {
+      (_presencesBySession[p.seanceId] ??= []).add(p);
+      (_presencesByStudent[p.etudiantId] ??= []).add(p);
+    }
+  }
+
   Stream<List<T>> _snapshots<T>(
     Query<_Json> query,
     T Function(String id, _Json data) fromMap,
   ) {
     return query.snapshots().map(
       (snapshot) => List<T>.unmodifiable([
-        for (final doc in snapshot.docs) fromMap(doc.id, doc.data()),
+        for (final doc in snapshot.docs) ?_parse(doc, fromMap),
       ]),
     );
+  }
+
+  // Un document mal formé est ignoré : il ne doit pas vider la liste de tout le monde.
+  T? _parse<T>(
+    QueryDocumentSnapshot<_Json> doc,
+    T Function(String id, _Json data) fromMap,
+  ) {
+    try {
+      return fromMap(doc.id, doc.data());
+    } catch (e) {
+      debugPrint('Document ${doc.reference.path} ignoré : $e');
+      return null;
+    }
   }
 
   void _listen<T>(
@@ -376,7 +417,11 @@ class AppState extends ChangeNotifier {
       },
       onError: (Object e) {
         debugPrint('Écoute Firestore "$name" interrompue : $e');
-        onFailed?.call();
+        if (onFailed == null) {
+          _syncError = errorMessage(e);
+        } else {
+          onFailed();
+        }
         arrived();
       },
     );
@@ -398,10 +443,11 @@ class AppState extends ChangeNotifier {
     _ownProfile = const [];
     _users = const [];
     _classes = const [];
-    _seances = const [];
-    _presences = const [];
+    _setSeances(const []);
+    _setPresences(const []);
     _reclamations = const [];
     _notifications = const [];
+    _syncError = null;
   }
 
   @override
@@ -427,10 +473,13 @@ class AppState extends ChangeNotifier {
 
   User? userById(String id) => _users.where((u) => u.id == id).firstOrNull;
   Classe? classById(String id) => _classes.where((c) => c.id == id).firstOrNull;
-  Seance? seanceById(String id) =>
-      _seances.where((s) => s.id == id).firstOrNull;
+  Seance? seanceById(String id) => _seanceById[id];
 
-  double globalAttendanceRate() => attendanceRate(_presences);
+  // Séance ouverte : un étudiant pas encore pointé y est « absent », elle ne compte pas.
+  Iterable<Presence> _settled(Iterable<Presence> records) =>
+      records.where((p) => seanceById(p.seanceId)?.estOuverte != true);
+
+  double globalAttendanceRate() => attendanceRate(_settled(_presences));
 
   int get pendingReclamationsCount =>
       _reclamations.where((r) => r.statut == 'pending').length;
@@ -449,6 +498,16 @@ class AppState extends ChangeNotifier {
   /// étudiants de ses classes : pour une autre classe, la liste est vide.
   List<User> studentsInClass(String classId) =>
       etudiants.where((u) => _classeIdOf(u) == classId).toList();
+
+  /// Étudiants d'une séance. Fermée, elle ne garde que ceux qui y ont une présence (la
+  /// fermeture en écrit une pour chacun) : un étudiant arrivé depuis n'y est pas absent.
+  List<User> studentsInSession(Seance seance) {
+    if (seance.estOuverte) return studentsInClass(seance.classeId);
+    final marked = {
+      for (final p in presencesForSession(seance.id)) p.etudiantId,
+    };
+    return etudiants.where((u) => marked.contains(u.id)).toList();
+  }
 
   // classeId du profil ; à défaut (profil d'avant la migration), la classe que son groupe nomme.
   String? _classeIdOf(User u) =>
@@ -471,22 +530,28 @@ class AppState extends ChangeNotifier {
   }
 
   List<Presence> presencesForSession(String seanceId) =>
-      _presences.where((p) => p.seanceId == seanceId).toList();
+      _presencesBySession[seanceId] ?? const [];
 
-  Presence? presenceFor(String seanceId, String etudiantId) => _presences
-      .where((p) => p.seanceId == seanceId && p.etudiantId == etudiantId)
-      .firstOrNull;
+  Presence? presenceFor(String seanceId, String etudiantId) =>
+      presencesForSession(seanceId)
+          .where((p) => p.etudiantId == etudiantId)
+          .firstOrNull;
 
-  List<Presence> presencesForStudent(String studentId) =>
-      _presences.where((p) => p.etudiantId == studentId).toList()
-        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+  /// De la séance la plus récente à la plus ancienne : une correction tardive ne
+  /// déplace pas la ligne.
+  List<Presence> presencesForStudent(String studentId) {
+    DateTime dateOf(Presence p) => seanceById(p.seanceId)?.debut ?? p.timestamp;
+    return [...?_presencesByStudent[studentId]]
+      ..sort((a, b) => dateOf(b).compareTo(dateOf(a)));
+  }
 
   double tauxPresenceForStudent(String studentId) =>
-      attendanceRate(_presences.where((p) => p.etudiantId == studentId));
+      attendanceRate(_settled(_presencesByStudent[studentId] ?? const []));
 
-  int absencesCountForStudent(String studentId) => _presences
-      .where((p) => p.etudiantId == studentId && p.statut == 'absent')
-      .length;
+  int absencesCountForStudent(String studentId) =>
+      _settled(_presencesByStudent[studentId] ?? const [])
+          .where((p) => p.statut == 'absent')
+          .length;
 
   List<Reclamation> reclamationsForStudent(String studentId) =>
       _reclamations.where((r) => r.etudiantId == studentId).toList()
@@ -784,9 +849,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// Valide d'un coup les propositions (scan facial, appel vocal) cochées par l'enseignant.
+  /// Score null : étudiant coché à la main, que l'IA n'a pas reconnu.
   Future<void> applyBatchPresences({
     required String seanceId,
-    required Map<String, double> validatedStudentScores,
+    required Map<String, double?> validatedStudentScores,
     required String methode,
     String? modelVersion,
   }) {
@@ -836,55 +902,43 @@ class AppState extends ChangeNotifier {
   // Réclamations
   // ---------------------------------------------------------------------------
 
-  /// Dépose une réclamation (une seule en attente par séance) et prévient l'enseignant.
+  /// Dépose une réclamation (une seule en attente par séance).
   Future<void> submitReclamation({
     required String etudiantId,
     required String seanceId,
     required String raison,
     required String text,
-  }) {
+  }) async {
     final alreadyPending = _reclamations.any(
       (r) =>
           r.etudiantId == etudiantId &&
           r.seanceId == seanceId &&
           r.statut == 'pending',
     );
-    if (alreadyPending) return Future.value();
-    final ref = _complaintsRef.doc();
+    if (alreadyPending) return;
     final reclamation = Reclamation(
-      id: ref.id,
+      id: '',
       etudiantId: etudiantId,
       seanceId: seanceId,
       raison: raison.trim(),
       text: text.trim(),
       dateReclamation: DateTime.now(),
     );
-    final batch = _db.batch()..set(ref, reclamation.toMap());
-    final seance = seanceById(seanceId);
-    if (seance != null) {
-      _notify(
-        batch,
-        userId: seance.profId,
-        type: 'complaint',
-        title:
-            'Nouvelle réclamation — ${userById(etudiantId)?.nomComplet ?? 'Étudiant'}',
-        body: 'Séance : ${seance.titre} ($raison)',
-        entityId: ref.id,
-      );
-    }
-    return batch.commit();
+    await _complaintsRef.add(reclamation.toMap());
   }
 
   /// Accepte la réclamation : la présence est corrigée à « Présent ».
-  Future<void> acceptReclamation(
-    String reclamationId,
-    String reviewerId, {
-    String reviewReason = 'Réclamation acceptée — présence corrigée.',
-  }) {
+  Future<void> acceptReclamation(String reclamationId, String reviewerId) {
     final r = _pending(reclamationId);
     if (r == null) return Future.value();
     final batch = _db.batch();
-    _addReview(batch, r, 'accepted', reviewerId, reviewReason);
+    _addReview(
+      batch,
+      r,
+      'accepted',
+      reviewerId,
+      'Réclamation acceptée — présence corrigée.',
+    );
     _addPresence(batch, r.seanceId, r.etudiantId, 'present', DateTime.now());
     _notify(
       batch,

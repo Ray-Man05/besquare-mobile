@@ -19,15 +19,12 @@ class VideoFrameExtractor {
     'com.fstmarrakech.smart_absence/frames',
   );
 
-  /// Extrait jusqu'à [maxFrames] images JPEG de la vidéo [path].
-  Future<List<Uint8List>> extractFrames({
-    required String path,
-    int maxFrames = 8,
-  }) async {
+  /// Extrait jusqu'à 8 images JPEG de la vidéo [path].
+  Future<List<Uint8List>> extractFrames({required String path}) async {
     try {
       final result = await _channel.invokeMethod<List<Object?>>('extractFrames', {
         'path': path,
-        'maxFrames': maxFrames,
+        'maxFrames': 8,
       });
       if (result == null) return const [];
       return result

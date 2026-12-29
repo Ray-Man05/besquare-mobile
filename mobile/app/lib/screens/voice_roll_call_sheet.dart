@@ -14,7 +14,6 @@ import '../models/seance.dart';
 import '../models/user.dart';
 import '../state/app_state.dart';
 import '../services/ai_service_client.dart';
-import '../services/ai_service_config.dart';
 import '../services/ai_service_models.dart';
 import '../voice/roll_call_matcher.dart';
 import '../voice/voice_recorder.dart';
@@ -222,11 +221,7 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
         client = widget.client!;
       } else {
         final state = context.read<AppState>();
-        final config = AiServiceConfig.lan(state.aiServerHost);
-        ownedClient = AiServiceClient(
-          baseUrl: config.baseUrl,
-          apiKey: config.apiKey,
-        );
+        ownedClient = AiServiceClient(host: state.aiServerHost);
         _ownedClient = ownedClient;
         client = ownedClient;
       }
@@ -280,10 +275,10 @@ class _VoiceRollCallSheetState extends State<_VoiceRollCallSheet> {
       _manual[student.id] ?? (_replies[student.id] == VoiceReply.present);
 
   Future<void> _validate(List<User> students) async {
-    final validated = <String, double>{};
+    final validated = <String, double?>{};
     for (final s in students) {
       if (_isSelected(s)) {
-        validated[s.id] = _scores[s.id] ?? 0.95;
+        validated[s.id] = _scores[s.id];
       }
     }
     if (validated.isEmpty) return;

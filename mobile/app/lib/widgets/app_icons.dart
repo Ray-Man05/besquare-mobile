@@ -6,15 +6,11 @@ import 'package:flutter/widgets.dart';
 
 abstract final class AppIcons {
   static const arrowLeft = IconData(0xe058, fontFamily: 'PhosphorLight');
-  static const arrowRight = IconData(0xe06c, fontFamily: 'PhosphorLight');
   static const bell = IconData(0xe0ce, fontFamily: 'PhosphorLight');
   static const calendarBlank = IconData(0xe10a, fontFamily: 'PhosphorLight');
-  static const calendarCheck = IconData(0xe712, fontFamily: 'PhosphorLight');
   static const caretDown = IconData(0xe136, fontFamily: 'PhosphorLight');
-  static const caretRight = IconData(0xe13a, fontFamily: 'PhosphorLight');
   static const chartDonut = IconData(0xeaa6, fontFamily: 'PhosphorLight');
   static const chatCircleText = IconData(0xe16e, fontFamily: 'PhosphorLight');
-  static const check = IconData(0xe182, fontFamily: 'PhosphorLight');
   static const checkCircle = IconData(0xe184, fontFamily: 'PhosphorLight');
   static const clock = IconData(0xe19a, fontFamily: 'PhosphorLight');
   static const clockCounterClockwise = IconData(
@@ -28,7 +24,6 @@ abstract final class AppIcons {
   static const hourglassMedium = IconData(0xe2b8, fontFamily: 'PhosphorLight');
   static const house = IconData(0xe2c2, fontFamily: 'PhosphorLight');
   static const magnifyingGlass = IconData(0xe30c, fontFamily: 'PhosphorLight');
-  static const mapPin = IconData(0xe316, fontFamily: 'PhosphorLight');
   static const microphone = IconData(0xe326, fontFamily: 'PhosphorLight');
   static const minusCircle = IconData(0xe32c, fontFamily: 'PhosphorLight');
   static const pencilSimple = IconData(0xe3b4, fontFamily: 'PhosphorLight');

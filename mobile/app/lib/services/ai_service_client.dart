@@ -4,12 +4,8 @@
 // Le client ne gère pas l'authentification Firebase : il se contente de transférer
 // les requêtes et de parser les réponses JSON selon le contrat OpenAPI.
 //
-// Base URLs suggérées :
-//   - Android émulateur : http://10.0.2.2:8000
-//   - Appareil physique LAN : http://ip-laptop:8000
-//   - Desktop/web debug   : http://127.0.0.1:8000
-//
-// Si `aiApiKey` est configuré, il est envoyé en tant qu'en-tête `X-API-Key`.
+// Le port du service est fixe ; l'hôte est fourni par AppState.
+// La clé `AI_API_KEY`, si définie à la compilation, est envoyée en `X-API-Key`.
 
 import 'dart:async';
 import 'dart:convert';
@@ -19,15 +15,6 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import 'ai_service_models.dart';
-
-/// Exception levée quand le client est mal configuré.
-class AiServiceClientConfigurationException implements Exception {
-  final String message;
-  const AiServiceClientConfigurationException(this.message);
-
-  @override
-  String toString() => 'AiServiceClientConfigurationException: $message';
-}
 
 /// Erreur réseau conviviale (service arrêté, mauvaise IP, Wi-Fi différent, délai dépassé).
 class AiServiceNetworkException implements Exception {
@@ -43,36 +30,28 @@ class AiServiceNetworkException implements Exception {
 class AiServiceClient {
   final http.Client _httpClient;
   final Uri _baseUrl;
-  final String? _apiKey;
+  final String _apiKey;
 
-  /// Délai maximal pour les requêtes courtes (santé, statut, suppression).
+  /// Délai maximal pour les requêtes courtes (statut, suppression).
   final Duration requestTimeout;
 
-  /// Délai maximal pour un scan (le traitement CPU de 8 frames peut être long).
+  /// Délai maximal pour l'analyse d'empreintes et la transcription vocale.
   final Duration scanTimeout;
 
   /// Crée une instance du client.
   ///
-  /// [baseUrl] doit être une URL sans slash final, ex. `http://10.0.2.2:8000`.
+  /// [host] est le nom d'hôte ou l'adresse IP sans schéma ni port.
   /// [apiKey] est optionnel ; si fourni, il est envoyé comme `X-API-Key`.
   /// [httpClient] permet d'injecter un client mocké en test.
   AiServiceClient({
-    required String baseUrl,
-    String? apiKey,
+    required String host,
+    String apiKey = const String.fromEnvironment('AI_API_KEY'),
     http.Client? httpClient,
     this.requestTimeout = const Duration(seconds: 15),
     this.scanTimeout = const Duration(seconds: 120),
   })  : _httpClient = httpClient ?? http.Client(),
         _apiKey = apiKey,
-        _baseUrl = Uri.parse(baseUrl.endsWith('/')
-            ? baseUrl.substring(0, baseUrl.length - 1)
-            : baseUrl) {
-    if (_baseUrl.host.isEmpty) {
-      throw AiServiceClientConfigurationException(
-        'baseUrl doit être une URL valide (ex. http://10.0.2.2:8000).',
-      );
-    }
-  }
+        _baseUrl = Uri(scheme: 'http', host: host, port: 8000);
 
   /// Exécute une requête HTTP en appliquant un délai maximal et en traduisant
   /// les erreurs réseau en message clair pour l'utilisateur.
@@ -110,7 +89,7 @@ class AiServiceClient {
     final headers = <String, String>{
       'Accept': 'application/json',
     };
-    if (_apiKey != null && _apiKey.isNotEmpty) {
+    if (_apiKey.isNotEmpty) {
       headers['X-API-Key'] = _apiKey;
     }
     return headers;
@@ -153,113 +132,6 @@ class AiServiceClient {
   // -------------------------------------------------------------------------
   // Endpoints
   // -------------------------------------------------------------------------
-
-  /// Vérifie que le service est prêt (GET /health).
-  Future<HealthResponse> health() async {
-    final response = await _guard(
-      () => _httpClient.get(
-        _url('/health'),
-        headers: _headers(),
-      ),
-      timeout: requestTimeout,
-    );
-    _throwOnError(response);
-    final map = jsonDecode(response.body) as Map<String, dynamic>;
-    return HealthResponse.fromMap(map);
-  }
-
-  /// Inscrit un étudiant avec 1 à 5 photos (POST /face/enroll).
-  ///
-  /// [studentId] est le Firebase uid (jamais un nom ou un email).
-  /// [consentVersion] est la version du consentement biométrique.
-  /// [images] contient les octets JPEG/PNG de chaque photo (1 à 5).
-  Future<EnrollResponse> enroll({
-    required String studentId,
-    required String consentVersion,
-    required List<Uint8List> images,
-    List<String>? fileNames,
-  }) {
-    if (images.isEmpty || images.length > 5) {
-      throw ArgumentError('images doit contenir entre 1 et 5 fichiers.');
-    }
-    return _multipartPost(
-      path: '/face/enroll',
-      fields: {
-        'studentId': studentId,
-        'consentVersion': consentVersion,
-      },
-      fieldName: 'images',
-      files: images,
-      fileNames: fileNames,
-      timeout: scanTimeout,
-      parser: (map) => EnrollResponse.fromMap(map),
-    );
-  }
-
-  /// Scanne des frames de classe (POST /face/scan).
-  ///
-  /// [sessionId] est l'identifiant de la séance.
-  /// [classId] est l'identifiant de la classe.
-  /// [studentIds] est la liste des Firebase uids autorisés (roster, max 200).
-  /// [frames] contient les octets JPEG de chaque frame (1 à 8).
-  Future<ScanResponse> scan({
-    required String sessionId,
-    required String classId,
-    required List<String> studentIds,
-    required List<Uint8List> frames,
-    List<String>? fileNames,
-  }) {
-    if (frames.isEmpty || frames.length > 8) {
-      throw ArgumentError('frames doit contenir entre 1 et 8 fichiers.');
-    }
-    if (studentIds.isEmpty) {
-      throw ArgumentError('studentIds ne peut pas être vide.');
-    }
-    return _multipartPost(
-      path: '/face/scan',
-      fields: {
-        'sessionId': sessionId,
-        'classId': classId,
-        'studentIds': jsonEncode(studentIds),
-      },
-      fieldName: 'frames',
-      files: frames,
-      fileNames: fileNames,
-      timeout: scanTimeout,
-      parser: (map) => ScanResponse.fromMap(map),
-    );
-  }
-
-  /// Scanne une vidéo de classe (POST /face/scan-video).
-  ///
-  /// Le service IA extrait jusqu'à 8 cadres de la vidéo puis détecte/matche.
-  Future<ScanResponse> scanVideo({
-    required String sessionId,
-    required String classId,
-    required List<String> studentIds,
-    required Uint8List videoBytes,
-    String fileName = 'classroom.mp4',
-  }) {
-    if (videoBytes.isEmpty) {
-      throw ArgumentError('videoBytes ne peut pas être vide.');
-    }
-    if (studentIds.isEmpty) {
-      throw ArgumentError('studentIds ne peut pas être vide.');
-    }
-    return _multipartPost(
-      path: '/face/scan-video',
-      fields: {
-        'sessionId': sessionId,
-        'classId': classId,
-        'studentIds': jsonEncode(studentIds),
-      },
-      fieldName: 'video',
-      files: [videoBytes],
-      fileNames: [fileName],
-      timeout: scanTimeout,
-      parser: (map) => ScanResponse.fromMap(map),
-    );
-  }
 
   /// Inscrit un étudiant avec des empreintes calculées sur l'appareil.
   ///
@@ -332,22 +204,26 @@ class AiServiceClient {
   Future<VoiceTranscriptionResponse> transcribeVoice({
     required Uint8List wavBytes,
     required List<String> rosterNames,
-  }) {
+  }) async {
     if (wavBytes.isEmpty) {
       throw ArgumentError('wavBytes ne peut pas être vide.');
     }
     if (rosterNames.isEmpty) {
       throw ArgumentError('rosterNames ne peut pas être vide.');
     }
-    return _multipartPost(
-      path: '/voice/transcribe',
-      fields: {'rosterNames': jsonEncode(rosterNames)},
-      fieldName: 'audio',
-      files: [wavBytes],
-      fileNames: const ['voice.wav'],
+    final request = http.MultipartRequest('POST', _url('/voice/transcribe'))
+      ..headers.addAll(_headers())
+      ..fields['rosterNames'] = jsonEncode(rosterNames)
+      ..files.add(
+        http.MultipartFile.fromBytes('audio', wavBytes, filename: 'voice.wav'),
+      );
+    final response = await _guard(
+      () async => http.Response.fromStream(await _httpClient.send(request)),
       timeout: scanTimeout,
-      parser: (map) => VoiceTranscriptionResponse.fromMap(map),
     );
+    _throwOnError(response);
+    final map = jsonDecode(response.body) as Map<String, dynamic>;
+    return VoiceTranscriptionResponse.fromMap(map);
   }
 
   /// Lit le statut d'inscription d'un étudiant (GET /face/{studentId}).
@@ -366,7 +242,7 @@ class AiServiceClient {
 
   /// Supprime les templates d'un étudiant (DELETE /face/{studentId}).
   /// Idempotent : utilisé lors du retrait de consentement.
-  Future<DeleteResponse> deleteFace(String studentId) async {
+  Future<void> deleteFace(String studentId) async {
     final response = await _guard(
       () => _httpClient.delete(
         _url('/face/$studentId'),
@@ -375,56 +251,5 @@ class AiServiceClient {
       timeout: requestTimeout,
     );
     _throwOnError(response);
-    final map = jsonDecode(response.body) as Map<String, dynamic>;
-    return DeleteResponse.fromMap(map);
-  }
-
-  // -------------------------------------------------------------------------
-  // Helpers privés
-  // -------------------------------------------------------------------------
-
-  /// Effectue une requête POST multipart/form-data et parse la réponse JSON.
-  Future<T> _multipartPost<T>({
-    required String path,
-    required Map<String, String> fields,
-    required String fieldName,
-    required List<Uint8List> files,
-    List<String>? fileNames,
-    Duration? timeout,
-    required T Function(Map<String, dynamic>) parser,
-  }) async {
-    final request = http.MultipartRequest(
-      'POST',
-      _url(path),
-    )
-      ..headers.addAll(_headers())
-      ..fields.addAll(fields);
-
-    for (var i = 0; i < files.length; i++) {
-      final name = (fileNames != null &&
-              i < fileNames.length &&
-              fileNames[i].isNotEmpty)
-          ? fileNames[i]
-          : '${fieldName}_$i.jpg';
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          fieldName,
-          files[i],
-          filename: name,
-        ),
-      );
-    }
-
-    final response = await _guard(
-      () async {
-        final streamedResponse = await _httpClient.send(request);
-        return http.Response.fromStream(streamedResponse);
-      },
-      timeout: timeout ?? requestTimeout,
-    );
-    _throwOnError(response);
-
-    final body = jsonDecode(response.body) as Map<String, dynamic>;
-    return parser(body);
   }
 }

@@ -66,9 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>BeSquare utilise l'appareil photo pour photographier la salle lors du scan facial et pour enregistrer votre visage.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>L'appel vocal utilise le microphone pour reconnaître les réponses des étudiants.</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>La reconnaissance vocale convertit les réponses des étudiants en texte.</string>
 </dict>
 </plist>

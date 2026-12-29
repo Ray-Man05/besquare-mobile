@@ -16,6 +16,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/ui.dart';
 import 'complaint_dialog.dart';
+import 'student_detail.dart';
 import '../widgets/app_icons.dart';
 
 class StudentHome extends StatefulWidget {
@@ -335,7 +336,7 @@ class _StudentHomeState extends State<StudentHome> {
               Expanded(
                 child: Text(
                   [
-                    fmtDateTime(p.timestamp),
+                    fmtDateTime(seance?.debut ?? p.timestamp),
                     if (seance?.salle != null) seance!.salle!,
                     p.methodeLibelle,
                   ].join(' · '),
@@ -349,7 +350,7 @@ class _StudentHomeState extends State<StudentHome> {
                 ),
               ),
               // Réclamation déjà en cours ou acceptée : pas de doublon.
-              if (claimStyle == null && isClaimable(p)) ...[
+              if (claimStyle == null && isClaimable(p, seance)) ...[
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: () =>
@@ -616,14 +617,14 @@ class _StudentHomeState extends State<StudentHome> {
                 value: consent,
                 onChanged: (val) {
                   HapticFeedback.lightImpact();
-                  save(context, state.toggleBiometricConsent(student.id, val));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        val ? 'Consentement accordé.' : 'Consentement révoqué.',
-                      ),
-                    ),
+                  save(
+                    context,
+                    state.toggleBiometricConsent(student.id, val),
+                    done: val
+                        ? 'Consentement accordé.'
+                        : 'Consentement révoqué.',
                   );
+                  if (!val) eraseFaceData(context, student.id);
                 },
               ),
             ],
