@@ -69,10 +69,10 @@ clicks: 1
 
 <div class="problem">
 <div>
-<p class="big in" style="--i: 1">Chaque séance commence de la même façon : une liste, des noms lus à voix haute, des croix dans des cases.</p>
+<p class="big in" style="--i: 1">Chaque appel se déroule de la même façon : une liste, des noms lus à voix haute, des croix dans des cases. Que l’appel vienne en milieu de séance ou à la toute fin, il prend toujours trop de temps.</p>
 <div class="point in" style="--i: 2"><Ph name="clock" /><div><h3>Du temps de cours perdu</h3><p>Cinq secondes par nom, à chaque séance, pour chaque classe.</p></div></div>
 <div class="point in" style="--i: 3"><Ph name="warning" /><div><h3>Des oublis difficiles à corriger</h3><p>Une croix mal placée se découvre des semaines plus tard.</p></div></div>
-<div class="point in" style="--i: 4"><Ph name="bell" /><div><h3>Des absents prévenus trop tard</h3><p>Il faut recopier la feuille, puis relancer chacun à la main.</p></div></div>
+<div class="point in" style="--i: 4"><Ph name="chart" /><div><h3>Des informations incomplètes</h3><p>On n’enregistre presque jamais les retards en tant que tels. De plus, on manque de suivi à long terme sur le taux d’absentéisme des élèves.</p></div></div>
 </div>
 <RollCall class="in" style="--i: 2" />
 </div>
@@ -80,7 +80,7 @@ clicks: 1
 <!--
 Laisser le compteur tourner : quarante noms à cinq secondes, cela fait 3 min 20.
 
-Clic : la même durée répétée sur 28 séances (deux par semaine, quatorze semaines) donne 1 h 33. Un cours entier du semestre sert à faire l’appel.
+Clic : la même durée répétée sur 24 séances, un semestre de six mois, donne 1 h 20. C’est la moitié d’un cours entier passée à faire l’appel.
 
 C’est une estimation : quarante étudiants, cinq secondes par nom. Avec une classe plus petite le chiffre baisse, le problème reste le même.
 -->
