@@ -10,7 +10,7 @@ from uuid import uuid4
 
 import numpy as np
 
-EMBEDDING_SIZE = 128
+from app.face.types import EMBEDDING_SIZE
 
 
 def _utcnow() -> str:
@@ -156,19 +156,13 @@ class SqliteTemplateStore:
             templates.setdefault(row["student_id"], []).append(embedding.copy())
         return templates
 
-    def count_templates(self, student_id: str | None = None) -> int:
+    def count_templates(self) -> int:
         self._ensure_initialized()
         with self._lock, self._connect() as connection:
-            if student_id is None:
-                row = connection.execute(
-                    "SELECT COUNT(*) AS count FROM face_templates"
-                ).fetchone()
-            else:
-                row = connection.execute(
-                    "SELECT COUNT(*) AS count FROM face_templates WHERE student_id = ?",
-                    (student_id,),
-                ).fetchone()
-        return int(row["count"]) if row else 0
+            row = connection.execute(
+                "SELECT COUNT(*) AS count FROM face_templates"
+            ).fetchone()
+        return int(row["count"])
 
     def status(self, student_id: str) -> dict[str, Any] | None:
         self._ensure_initialized()

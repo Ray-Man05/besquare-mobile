@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import json
-
 from fastapi.testclient import TestClient
+
+from tests.fakes import make_image, png_bytes
 
 
 def vector(first: float = 1.0, second: float = 0.0) -> list[float]:
@@ -169,3 +169,29 @@ def test_scan_embeddings_rejects_invalid_embedding(client: TestClient) -> None:
     response = scan_embeddings(client, frames)
     assert response.status_code == 400
     assert response.json()["code"] == "INVALID_EMBEDDING"
+
+
+def test_enroll_embeddings_keeps_templates_when_a_value_overflows(
+    client: TestClient,
+) -> None:
+    enroll_embeddings(client, [vector(1.0), vector(0.9, 0.1)])
+    # 1e39 is a valid JSON number and a finite float64, but infinity as float32.
+    for bad in (vector(1e39), vector(0.0)):
+        response = enroll_embeddings(client, [bad, bad])
+        assert response.status_code == 400
+        assert response.json()["code"] == "INVALID_EMBEDDING"
+    assert client.get("/face/u1").json()["templateCount"] == 2
+
+
+def test_photo_scan_ignores_templates_of_the_phone_model(client: TestClient) -> None:
+    # Same vector as the fake engine gives this image, but enrolled by the phone.
+    enroll_embeddings(client, [vector(1.0), vector(1.0)])
+    frame = ("frame.png", png_bytes(make_image(0)), "image/png")
+    response = client.post(
+        "/face/scan",
+        data={"sessionId": "s1", "classId": "c1", "studentIds": '["u1"]'},
+        files=[("frames", frame), ("frames", frame)],
+    )
+    assert response.status_code == 200
+    assert len(response.json()["detections"]) == 2
+    assert response.json()["proposals"] == []

@@ -12,7 +12,6 @@ import '../models/presence.dart';
 import '../models/user.dart';
 import '../face/on_device_face_engine.dart';
 import '../services/ai_service_client.dart';
-import '../services/ai_service_config.dart';
 import '../services/ai_service_models.dart';
 import '../services/camera_capture_service.dart';
 import '../widgets/app_theme.dart';
@@ -276,17 +275,21 @@ class StudentDetail extends StatelessWidget {
 
   Widget _presenceTile(BuildContext context, AppState state, Presence p) {
     final seance = state.seanceById(p.seanceId);
+    final me = state.currentUser;
+    // Un enseignant n'ouvre que le pointage de ses propres séances.
+    final canOpen =
+        seance != null && (me?.role != 'prof' || seance.profId == me!.id);
 
     return AppCard(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
-      onTap: seance == null
-          ? null
-          : () => Navigator.pushNamed(
+      onTap: canOpen
+          ? () => Navigator.pushNamed(
               context,
               '/session-details',
               arguments: seance,
-            ),
+            )
+          : null,
       child: Row(
         children: [
           Expanded(
@@ -306,7 +309,7 @@ class StudentDetail extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   [
-                    fmtDateTime(p.timestamp),
+                    fmtDateTime(seance?.debut ?? p.timestamp),
                     p.methodeLibelle,
                     if (p.score != null) '${(p.score! * 100).round()}%',
                   ].join(' · '),
@@ -326,6 +329,26 @@ class StudentDetail extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Efface les empreintes du service IA : compte supprimé ou consentement retiré.
+/// Si le service est éteint elles y restent, et l'utilisateur doit le savoir.
+Future<void> eraseFaceData(BuildContext context, String studentId) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final client = AiServiceClient(host: context.read<AppState>().aiServerHost);
+  try {
+    await client.deleteFace(studentId);
+  } catch (_) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Service IA injoignable : empreintes faciales non effacées.',
+        ),
+      ),
+    );
+  } finally {
+    client.dispose();
   }
 }
 
@@ -353,8 +376,7 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
   }
 
   AiServiceClient _client(AppState state) {
-    final config = AiServiceConfig.lan(state.aiServerHost);
-    return AiServiceClient(baseUrl: config.baseUrl, apiKey: config.apiKey);
+    return AiServiceClient(host: state.aiServerHost);
   }
 
   Future<void> _refreshStatus() async {
@@ -494,7 +516,6 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = widget.student.biometricConsent && !_busy;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +586,7 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
                 if (widget.student.biometricConsent)
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: enabled ? _enroll : null,
+                      onPressed: _busy ? null : _enroll,
                       icon: const Icon(Icons.camera_alt, size: 18),
                       label: Text(
                         _status?.enrolled == true
@@ -579,7 +600,7 @@ class _FaceEnrollmentCardState extends State<_FaceEnrollmentCard> {
                     const SizedBox(width: 8),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: enabled ? _delete : null,
+                      onPressed: _busy ? null : _delete,
                       icon: const Icon(AppIcons.trash, size: 18),
                       label: const Text('Supprimer'),
                     ),

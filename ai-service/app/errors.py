@@ -6,6 +6,7 @@ from uuid import uuid4
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 
 def new_request_id() -> str:
@@ -29,7 +30,7 @@ class ApiError(Exception):
         code: str,
         detail: str,
         *,
-        items: list[Any] | None = None,
+        items: list[BaseModel] | None = None,
     ) -> None:
         super().__init__(detail)
         self.status_code = status_code
@@ -38,35 +39,16 @@ class ApiError(Exception):
         self.items = items
 
 
-def _items_to_json(items: list[Any] | None) -> list[dict[str, Any]] | None:
-    if not items:
-        return None
-    result: list[dict[str, Any]] = []
-    for item in items:
-        if hasattr(item, "model_dump"):
-            result.append(item.model_dump(by_alias=True, exclude_none=True))
-        elif hasattr(item, "__dict__"):
-            result.append(
-                {
-                    key: value
-                    for key, value in item.__dict__.items()
-                    if value is not None
-                }
-            )
-        else:
-            result.append(dict(item))
-    return result
-
-
 async def api_error_handler(request: Request, exc: ApiError) -> JSONResponse:
     payload: dict[str, Any] = {
         "detail": exc.detail,
         "code": exc.code,
         "requestId": _request_id(request),
     }
-    items = _items_to_json(exc.items)
-    if items is not None:
-        payload["items"] = items
+    if exc.items:
+        payload["items"] = [
+            item.model_dump(by_alias=True, exclude_none=True) for item in exc.items
+        ]
     return JSONResponse(status_code=exc.status_code, content=payload)
 
 

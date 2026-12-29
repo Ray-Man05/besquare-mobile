@@ -82,7 +82,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
         children: [
           _homeTab(state, prof),
           _sessionsTab(state, prof),
-          _studentsTab(state),
+          _studentsTab(state, prof),
           _reclamationsTab(state, prof, reclamations, pendingCount),
         ],
       ),
@@ -205,14 +205,33 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
     final presents = students
         .where((s) => statusOf(s.id) == 'present')
         .toList();
-    final absentsOrLate = students
-        .where((s) => statusOf(s.id) == 'absent' || statusOf(s.id) == 'retard')
+    final others = students
+        .where((s) => statusOf(s.id) != 'present')
         .toList();
+    // Même règle que attendanceRate : un excusé compte comme présent.
+    final attended =
+        presents.length +
+        others.where((s) => statusOf(s.id) == 'excuse').length;
     final total = students.length;
-    final rate = total > 0 ? presents.length / total : 0.0;
+    final rate = total > 0 ? attended / total : 0.0;
     final soft = Colors.white.withValues(alpha: 0.78);
+    final limite = seance.debut.add(
+      Duration(
+        minutes: seance.ouverteJusquaArret
+            ? seance.maxDureeMinutes
+            : seance.dureeMinutes,
+      ),
+    );
 
     return [
+      if (limite.isBefore(DateTime.now())) ...[
+        InfoBanner(
+          color: cWarning(context),
+          background: cWarningSoft(context),
+          text: 'Durée prévue dépassée : pensez à terminer la séance.',
+        ),
+        const SizedBox(height: 12),
+      ],
       HeroCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -267,7 +286,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
             const SizedBox(height: 20),
             heroRate(
               rate: rate,
-              meta: '${presents.length}/$total · seuil 75%',
+              meta: '$attended/$total · seuil 75%',
             ),
             const SizedBox(height: 24),
             SizedBox(
@@ -301,10 +320,10 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
       ),
       const SizedBox(height: 12),
       _studentListCard(
-        title: 'Absents & retards',
-        students: absentsOrLate,
+        title: 'Absents, retards & excusés',
+        students: others,
         statusOf: statusOf,
-        emptyLabel: 'Aucun absent ni retard.',
+        emptyLabel: 'Aucun absent, retard ni excusé.',
       ),
     ];
   }
@@ -450,9 +469,6 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
   Widget _sessionCard(AppState state, Seance s) {
     final presences = state.presencesForSession(s.id);
-    final total = presences.length;
-    final presentes = presences.where((p) => p.statut == 'present').length;
-    final taux = total > 0 ? presentes / total : 0.0;
     final classe = state.classById(s.classeId);
 
     return AppCard(
@@ -515,7 +531,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     dot: s.estOuverte ? cSuccess(context) : null,
                   ),
                   const SizedBox(height: 6),
-                  rateMeter(context, taux),
+                  rateMeter(context, attendanceRate(presences)),
                 ],
               ),
             ],
@@ -531,10 +547,13 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   // Onglet 3 : Liste des étudiants
-  Widget _studentsTab(AppState state) {
-    final selectedClass = _selectedClassId == 'all'
-        ? null
-        : state.classById(_selectedClassId);
+  Widget _studentsTab(AppState state, User prof) {
+    final classes = state.classes
+        .where((c) => c.profIds.contains(prof.id))
+        .toList();
+    final selectedClass = classes
+        .where((c) => c.id == _selectedClassId)
+        .firstOrNull;
     final classStudentIds = selectedClass?.studentIds;
     final q = _studentSearch.trim().toLowerCase();
 
@@ -563,9 +582,9 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
         FilterPills(
           options: [
             ('all', 'Toutes classes'),
-            for (final c in state.classes) (c.id, c.nom),
+            for (final c in classes) (c.id, c.nom),
           ],
-          selected: _selectedClassId,
+          selected: selectedClass?.id ?? 'all',
           onSelected: (k) => setState(() => _selectedClassId = k),
         ),
         const SizedBox(height: 12),
@@ -854,13 +873,11 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                   child: ElevatedButton(
                     onPressed: () {
                       HapticFeedback.lightImpact();
-                      save(context, state.acceptReclamation(r.id, prof.id));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
+                      save(
+                        context,
+                        state.acceptReclamation(r.id, prof.id),
+                        done:
                             'Réclamation acceptée — présence corrigée à Présent.',
-                          ),
-                        ),
                       );
                     },
                     child: const Text('Accepter'),
@@ -919,11 +936,15 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
   }
 
   void _showCreateSessionDialog(AppState state, User prof) {
-    if (state.classes.isEmpty) {
+    final classes = state.classes
+        .where((c) => c.profIds.contains(prof.id))
+        .toList();
+    if (classes.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Demandez à l\'administration de créer une classe.',
+            'Aucune classe ne vous est affectée. '
+            'Contactez l\'administration.',
           ),
         ),
       );
@@ -932,7 +953,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
 
     final titreCtrl = TextEditingController(text: 'TD Algèbre');
     final salleCtrl = TextEditingController(text: 'Amphi B');
-    String selectedClassId = state.classes.first.id;
+    String selectedClassId = classes.first.id;
     int duree = 90;
     bool openUntilStopped = false;
     int maxDuree = 180;
@@ -974,7 +995,7 @@ class _TeacherDashboardState extends State<TeacherDashboard> {
                     labelText: 'Classe / Groupe',
                   ),
                   items: [
-                    for (final c in state.classes)
+                    for (final c in classes)
                       DropdownMenuItem(
                         value: c.id,
                         child: Text(c.nom, overflow: TextOverflow.ellipsis),

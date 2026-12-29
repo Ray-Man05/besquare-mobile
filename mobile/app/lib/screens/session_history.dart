@@ -10,6 +10,7 @@ import '../widgets/app_theme.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/ui.dart';
 import '../widgets/app_icons.dart';
+import 'session_details.dart';
 
 class SessionHistory extends StatefulWidget {
   const SessionHistory({super.key});
@@ -100,6 +101,7 @@ class _SessionHistoryState extends State<SessionHistory> {
     final classe = state.classById(seance.classeId);
     final open = seance.estOuverte;
     final soft = cInkSoft(context);
+    final isStudent = state.currentUser?.role == 'etudiant';
 
     return AppCard(
       margin: const EdgeInsets.only(bottom: 12),
@@ -157,9 +159,30 @@ class _SessionHistoryState extends State<SessionHistory> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  dotTag(
-                    open ? 'OUVERTE' : 'FERMÉE',
-                    dot: open ? cSuccess(context) : null,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      dotTag(
+                        open ? 'OUVERTE' : 'FERMÉE',
+                        dot: open ? cSuccess(context) : null,
+                      ),
+                      if (!isStudent) ...[
+                        const SizedBox(width: 4),
+                        IconButton(
+                          constraints: const BoxConstraints.tightFor(
+                            width: 32,
+                            height: 32,
+                          ),
+                          padding: EdgeInsets.zero,
+                          tooltip: 'Exporter le rapport PDF',
+                          icon: const Icon(
+                            Icons.picture_as_pdf_outlined,
+                            size: 18,
+                          ),
+                          onPressed: () => exportSessionPdf(context, seance),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 6),
                   // Même définition que la participation de SessionDetails : présents + excusés.

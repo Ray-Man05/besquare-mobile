@@ -14,8 +14,12 @@ import '../widgets/app_icons.dart';
 import '../widgets/app_theme.dart';
 import '../widgets/ui.dart';
 
-/// Seules les absences et les retards peuvent être contestés.
-bool isClaimable(Presence p) => p.statut == 'absent' || p.statut == 'retard';
+/// Seuls les absences et les retards d'une séance fermée peuvent être contestés :
+/// avant la fermeture, tout étudiant non pointé est encore « absent ».
+bool isClaimable(Presence p, Seance? seance) =>
+    seance != null &&
+    seance.estFermee &&
+    (p.statut == 'absent' || p.statut == 'retard');
 
 /// Réclamations en attente ou acceptées, par séance : une seule réclamation active par séance.
 Map<String, Reclamation> activeClaims(AppState state, String studentId) => {
@@ -34,7 +38,11 @@ Future<bool> showSubmitComplaintDialog(
   final claims = activeClaims(state, student.id);
   final eligibleSeances = state
       .presencesForStudent(student.id)
-      .where((p) => isClaimable(p) && !claims.containsKey(p.seanceId))
+      .where(
+        (p) =>
+            isClaimable(p, state.seanceById(p.seanceId)) &&
+            !claims.containsKey(p.seanceId),
+      )
       .map((p) => state.seanceById(p.seanceId))
       .whereType<Seance>()
       .toList();
@@ -167,14 +175,10 @@ Future<bool> showSubmitComplaintDialog(
                         raison: raison,
                         text: textCtrl.text,
                       ),
+                      done: 'Réclamation transmise à l\'enseignant.',
                     );
                     HapticFeedback.lightImpact();
                     Navigator.pop(ctx, true);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Réclamation transmise à l\'enseignant.'),
-                      ),
-                    );
                   },
             child: const Text('Envoyer'),
           ),

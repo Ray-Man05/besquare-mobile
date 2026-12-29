@@ -48,13 +48,7 @@ class Settings:
     frame_brightness_max: float = 0.98
     min_frame_side: int = 64
 
-    # Video scan.
-    max_video_bytes: int = 50 * 1024 * 1024
-    max_video_duration_sec: float = 30.0
-    video_sample_max: int = 8
-
     # On-device embedding scan (SFace / MobileFaceNet, cosine similarity).
-    embedding_dim: int = 128
     sface_cosine_min: float = 0.363
     max_faces_per_frame: int = 30
 
@@ -111,15 +105,9 @@ class Settings:
                 "AI_FRAME_BRIGHTNESS_MAX", cls.frame_brightness_max
             ),
             min_frame_side=_env_int("AI_MIN_FRAME_SIDE", cls.min_frame_side),
-            max_video_bytes=_env_int("AI_MAX_VIDEO_BYTES", cls.max_video_bytes),
-            max_video_duration_sec=_env_float(
-                "AI_MAX_VIDEO_DURATION_SEC", cls.max_video_duration_sec
-            ),
-            video_sample_max=_env_int("AI_FRAME_SAMPLE_MAX", cls.video_sample_max),
             sface_cosine_min=_env_float(
                 "AI_SFACE_COSINE_MIN", cls.sface_cosine_min
             ),
-            embedding_dim=_env_int("AI_EMBEDDING_DIM", cls.embedding_dim),
             max_faces_per_frame=_env_int(
                 "AI_MAX_FACES_PER_FRAME", cls.max_faces_per_frame
             ),

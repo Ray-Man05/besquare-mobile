@@ -31,7 +31,7 @@ tant que `Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform
 | Retour haptique (`HapticFeedback`, 14 usages) | disponible | disponible | |
 | Permission réseau | **`INTERNET` absente du manifeste `main`** (présente en debug et profile) | aucune permission requise | corriger Android avant l'APK de release |
 | Service IA en HTTP local | bloqué par défaut (cleartext, API 28+) | bloqué par ATS | utiliser HTTPS ou une exception limitée au développement |
-| Caméra / micro (futur agent de vision et voix) | `CAMERA`, `RECORD_AUDIO` à déclarer | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription` à ajouter | rien n'est déclaré aujourd'hui |
+| Caméra / micro | `CAMERA`, `RECORD_AUDIO` déclarées | `NSCameraUsageDescription`, `NSMicrophoneUsageDescription` déclarées | scan vidéo Android seulement ; photos sur les deux |
 | Notifications push | non implémentées | non implémentées | hors périmètre actuel |
 
 ## 3. Risques à traiter [À TESTER]
@@ -57,7 +57,7 @@ git switch fix/profile-access-classeid
 cd mobile/app
 flutter doctor -v
 flutter pub get
-flutter analyze && flutter test          # 65 tests attendus
+flutter analyze && flutter test
 flutter build ios --no-codesign          # première construction (T12)
 open ios/Runner.xcworkspace              # Xcode : choisir l'équipe de signature (R6)
 flutter run -d <simulateur-ou-iphone>

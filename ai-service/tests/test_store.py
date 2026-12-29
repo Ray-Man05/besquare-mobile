@@ -58,7 +58,6 @@ def test_get_templates_with_empty_roster(tmp_path: Path) -> None:
 def test_status_for_unknown_student(tmp_path: Path) -> None:
     store = make_store(tmp_path)
     assert store.status("missing") is None
-    assert store.count_templates("missing") == 0
 
 
 def test_status_reports_latest_metadata(tmp_path: Path) -> None:
@@ -81,7 +80,7 @@ def test_delete_is_idempotent(tmp_path: Path) -> None:
     deleted, audit_id = store.delete_templates("u1", "model-1")
     assert deleted == 2
     assert audit_id.startswith("evt_")
-    assert store.count_templates("u1") == 0
+    assert store.status("u1") is None
 
     deleted_again, audit_again = store.delete_templates("u1", "model-1")
     assert deleted_again == 0
@@ -95,8 +94,8 @@ def test_delete_leaves_other_students_untouched(tmp_path: Path) -> None:
     store.replace_templates("u2", [embedding(0.2)], "v1", "model-1")
 
     store.delete_templates("u1", "model-1")
-    assert store.count_templates("u1") == 0
-    assert store.count_templates("u2") == 1
+    assert store.status("u1") is None
+    assert store.status("u2")["template_count"] == 1
 
 
 def test_count_templates_global(tmp_path: Path) -> None:

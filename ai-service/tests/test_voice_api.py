@@ -4,7 +4,6 @@ import io
 import json
 import wave
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 from fastapi.testclient import TestClient

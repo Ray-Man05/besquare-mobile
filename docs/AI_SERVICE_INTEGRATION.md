@@ -197,7 +197,7 @@ Run face detection/embedding entirely on the device using a Flutter plugin (e.g.
 
 ### Video scan (implemented)
 
-- `POST /face/scan-video` samples up to 8 frames from a short classroom video (≤ 50 MB, ≤ 30 s) and reuses the existing detection/matching pipeline. Raw video is decoded transiently and never stored.
+- The phone extracts up to 8 frames, computes the embeddings and calls `POST /face/scan-embeddings`; the video never leaves it.
 - Flutter: **Enregistrer une vidéo** is the primary scan action; **Capturer des frames (photos)** remains as fallback.
 - Details and alternatives: `docs/VIDEO_SCAN_DESIGN.md`.
 

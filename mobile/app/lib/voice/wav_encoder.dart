@@ -7,11 +7,9 @@ import 'dart:typed_data';
 /// (RIFF/WAVE, format PCM, 16 bits).
 ///
 /// Par défaut : 16 kHz mono, le format attendu par `POST /voice/transcribe`.
-Uint8List pcm16ToWav(
-  Uint8List pcm16, {
-  int sampleRate = 16000,
-  int channels = 1,
-}) {
+Uint8List pcm16ToWav(Uint8List pcm16) {
+  const sampleRate = 16000;
+  const channels = 1;
   const headerSize = 44;
   final bytesPerSample = 2;
   final blockAlign = channels * bytesPerSample;

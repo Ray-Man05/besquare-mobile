@@ -57,7 +57,7 @@ option remains as a backup.
 
 | Option | How | Trade-offs | Status |
 |---|---|---|---|
-| **A — Server extracts frames** | App records video → `POST /face/scan-video` → AI service samples ≤ 8 frames. | Minimal app code; but raw video leaves the phone (does not meet security requirement). | Superseded / retained only for reference (not called by app) |
+| **A — Server extracts frames** | App records video → `POST /face/scan-video` → AI service samples ≤ 8 frames. | Minimal app code; but raw video leaves the phone (does not meet security requirement). | Superseded, endpoint removed |
 | **B1 — Phone extracts frames + computes embeddings** | Phone extracts ≤ 8 frames, runs YuNet + SFace, sends only embeddings/boxes/frame indexes to `/face/scan-embeddings`. | Raw media never leaves phone; needs on-device models/Re-enrollment; fast on TECNO. | **Implemented (chosen)** |
 | **C — Live camera preview** | In-app preview samples frames during one camera session. | Best UX/smallest upload; camera plugin lifecycle work. | Not implemented — optional later |
 

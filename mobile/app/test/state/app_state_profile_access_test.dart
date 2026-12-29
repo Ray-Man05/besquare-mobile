@@ -551,4 +551,104 @@ void main() {
       expect(doc['groupe'], nomCl2);
     });
   });
+
+  group('attendance flow', () {
+    test('open, mark, close, complain, accept', () async {
+      await signInAs('prof-cl1');
+      final seance = await state.createSession(
+        titre: 'TD',
+        classeId: cl1,
+        profId: 'prof-cl1',
+      );
+      await settle();
+      // Tous absents à l'ouverture, mais une séance ouverte ne compte pas encore.
+      expect(state.presencesForSession(seance.id), hasLength(2));
+      expect(state.absencesCountForStudent('stu-cl1-b'), 0);
+
+      await state.setPresence(
+        seanceId: seance.id,
+        etudiantId: 'stu-cl1-a',
+        statut: 'present',
+      );
+      await settle();
+      await state.closeSession(seance.id);
+      await settle();
+
+      expect(state.seanceById(seance.id)!.estFermee, isTrue);
+      expect(state.tauxPresenceForStudent('stu-cl1-a'), 1);
+      expect(state.absencesCountForStudent('stu-cl1-b'), 1);
+      final alerts = await firestore.collection('notifications').get();
+      expect(alerts.docs.map((d) => d.data()['userId']), ['stu-cl1-b']);
+      state.dispose();
+
+      await signInAs('stu-cl1-b');
+      await state.submitReclamation(
+        etudiantId: 'stu-cl1-b',
+        seanceId: seance.id,
+        raison: 'Oubli du professeur',
+        text: 'J\'étais présent.',
+      );
+      await settle();
+      final claim = state.reclamationsForStudent('stu-cl1-b').single;
+      state.dispose();
+
+      await signInAs('prof-cl1');
+      await state.acceptReclamation(claim.id, 'prof-cl1');
+      await settle();
+
+      expect(state.pendingReclamationsCount, 0);
+      expect(state.presenceFor(seance.id, 'stu-cl1-b')!.statut, 'present');
+    });
+
+    test('a closed session keeps the students it was held with', () async {
+      await signInAs('prof-cl1');
+      final seance = await state.createSession(
+        titre: 'TD',
+        classeId: cl1,
+        profId: 'prof-cl1',
+      );
+      await settle();
+      await state.closeSession(seance.id);
+      await firestore
+          .collection('users')
+          .doc('stu-new')
+          .set(student(cl1, nomCl1));
+      await settle();
+
+      final closed = state.seanceById(seance.id)!;
+      expect(state.studentsInClass(cl1).map((u) => u.id), contains('stu-new'));
+      expect(state.studentsInSession(closed).map((u) => u.id).toSet(), {
+        'stu-cl1-a',
+        'stu-cl1-b',
+      });
+    });
+
+    test('a malformed complaint does not hide the others', () async {
+      final complaints = firestore.collection('complaints');
+      await complaints.doc('bad').set({
+        'etudiantId': 'stu-cl1-a',
+        'seanceId': 's1',
+        'statut': 'pending',
+      });
+      await complaints.doc('good').set({
+        'etudiantId': 'stu-cl1-b',
+        'seanceId': 's1',
+        'statut': 'pending',
+        'text': 'Présent',
+        'dateReclamation': DateTime.utc(2026, 12, 2),
+      });
+
+      await signInAs('prof-cl1');
+
+      expect(state.reclamations.map((r) => r.id), ['good']);
+    });
+  });
+
+  test('the AI server address accepts the form shown on screen', () async {
+    await signInAs('prof-cl1');
+
+    state.setAiServerHost(' http://192.168.1.42:8000/ ');
+
+    expect(state.aiServerHost, '192.168.1.42');
+  });
 }

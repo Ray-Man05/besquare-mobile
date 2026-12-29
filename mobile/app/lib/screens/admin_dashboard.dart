@@ -13,6 +13,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/kpi_card.dart';
 import '../widgets/ui.dart';
 import 'class_detail.dart';
+import 'student_detail.dart';
 import '../widgets/app_icons.dart';
 
 class AdminDashboard extends StatefulWidget {
@@ -590,9 +591,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
     final classNames = [for (final c in state.classes) c.nom];
     String role = existing?.role ?? 'etudiant';
     // Toujours une classe existante (ou null) : la valeur affichée est celle enregistrée.
-    String? groupe = classNames.contains(existing?.groupe)
-        ? existing!.groupe
-        : (classNames.isNotEmpty ? classNames.first : null);
+    String? groupe = existing == null
+        ? classNames.firstOrNull
+        : (classNames.contains(existing.groupe) ? existing.groupe : null);
     bool consent = existing?.biometricConsent ?? false;
     String? error;
     bool saving = false;
@@ -681,6 +682,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                     initialValue: groupe,
                     decoration: const InputDecoration(
                       labelText: 'Classe / Groupe',
+                      hintText: 'Aucune classe',
                     ),
                     items: [
                       for (final nom in classNames)
@@ -753,7 +755,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
                               prenom: prenomCtrl.text.trim(),
                               role: role,
                               groupe: role == 'etudiant' ? groupe : null,
-                              clearGroupe: role != 'etudiant',
+                              clearGroupe: role != 'etudiant' || groupe == null,
                               matricule: matriculeCtrl.text.trim(),
                               clearMatricule: matriculeCtrl.text.trim().isEmpty,
                               biometricConsent: role == 'etudiant'
@@ -818,6 +820,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
             ),
             onPressed: () {
               save(context, state.deleteUser(u.id));
+              if (u.role == 'etudiant') eraseFaceData(context, u.id);
               Navigator.pop(ctx);
             },
             child: const Text('Supprimer'),

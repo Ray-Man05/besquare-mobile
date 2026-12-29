@@ -63,7 +63,6 @@ Color _pick(BuildContext c, Color light, Color dark) =>
     isDarkMode(c) ? dark : light;
 
 Color cPrimary(BuildContext c) => _pick(c, kPrimary, kPrimaryDark);
-Color cBackground(BuildContext c) => _pick(c, kBackground, kBackgroundDark);
 Color cSurface(BuildContext c) => _pick(c, kSurface, kSurfaceDark);
 Color cSurfaceMuted(BuildContext c) =>
     _pick(c, kSurfaceMuted, kSurfaceMutedDark);
@@ -199,19 +198,6 @@ ThemeData buildAppTheme(Brightness brightness) {
     canvasColor: bg,
     dividerColor: line,
     textTheme: TextTheme(
-      displaySmall: TextStyle(
-        fontSize: 34,
-        fontWeight: FontWeight.w100,
-        letterSpacing: -0.6,
-        height: 1.1,
-        color: ink,
-      ),
-      headlineMedium: TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w300,
-        letterSpacing: -0.4,
-        color: ink,
-      ),
       headlineSmall: TextStyle(
         fontSize: 22,
         fontWeight: FontWeight.w300,
@@ -285,16 +271,6 @@ ThemeData buildAppTheme(Brightness brightness) {
         color: ink,
       ),
     ),
-    cardTheme: CardThemeData(
-      color: surface,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: line),
-      ),
-    ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: buttonBg,
@@ -302,19 +278,6 @@ ThemeData buildAppTheme(Brightness brightness) {
         disabledBackgroundColor: muted,
         elevation: 0,
         shadowColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: radius14),
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 22),
-        textStyle: const TextStyle(
-          fontFamily: kFontFamily,
-          fontSize: 15,
-          fontWeight: FontWeight.w400,
-        ),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: buttonBg,
-        foregroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: radius14),
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 22),
         textStyle: const TextStyle(
@@ -369,25 +332,6 @@ ThemeData buildAppTheme(Brightness brightness) {
       hintStyle: TextStyle(color: soft, fontWeight: FontWeight.w300),
       prefixIconColor: soft,
       suffixIconColor: soft,
-    ),
-    chipTheme: ChipThemeData(
-      backgroundColor: surface,
-      selectedColor: primary,
-      side: BorderSide(color: line),
-      shape: const StadiumBorder(),
-      showCheckmark: false,
-      labelStyle: TextStyle(
-        fontFamily: kFontFamily,
-        fontSize: 13,
-        fontWeight: FontWeight.w400,
-        color: ink,
-      ),
-      secondaryLabelStyle: const TextStyle(
-        fontFamily: kFontFamily,
-        fontSize: 13,
-        fontWeight: FontWeight.w400,
-        color: Colors.white,
-      ),
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(

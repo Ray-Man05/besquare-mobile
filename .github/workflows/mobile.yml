@@ -23,7 +23,7 @@ jobs:
   test:
     name: Flutter analyze and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile/app
@@ -45,5 +45,23 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
+      # dartcv4 compiles OpenCV from source, over 15 minutes on this runner. The hook checks
+      # file hashes itself, so restoring an older build is safe.
+      - name: Restore the OpenCV build
+        id: opencv
+        uses: actions/cache/restore@v5
+        with:
+          path: mobile/app/.dart_tool/hooks_runner
+          key: opencv-${{ runner.os }}-${{ hashFiles('mobile/app/pubspec.lock') }}
+          restore-keys: opencv-${{ runner.os }}-
+
       - name: Test
         run: flutter test
+
+      # Saved even when a test fails, so the next run doesn't compile OpenCV again.
+      - name: Save the OpenCV build
+        if: ${{ !cancelled() && steps.opencv.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: mobile/app/.dart_tool/hooks_runner
+          key: ${{ steps.opencv.outputs.cache-primary-key }}

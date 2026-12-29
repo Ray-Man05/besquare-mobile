@@ -134,7 +134,7 @@ Future<void> _openSheet(
             students: roster,
             recorder: recorder,
             client: AiServiceClient(
-              baseUrl: 'http://127.0.0.1:8000',
+              host: '127.0.0.1',
               httpClient: client,
             ),
           ),
@@ -463,7 +463,9 @@ void main() {
       appState: appState,
     );
     await _recordAndStop(tester);
-    await tester.tap(find.text('Valider · 1'));
+    await tester.tap(find.byType(CheckboxListTile).at(1));
+    await tester.pump();
+    await tester.tap(find.text('Valider · 2'));
     await tester.pumpAndSettle();
 
     final captured = verify(
@@ -475,7 +477,9 @@ void main() {
       ),
     ).captured;
     expect(captured[0], 's1');
-    expect((captured[1] as Map<String, double>).keys, contains('e1'));
+    final scores = captured[1] as Map<String, double?>;
+    expect(scores.keys, containsAll(['e1', 'e2']));
+    expect(scores['e2'], isNull);
     expect(captured[2], 'voice');
     expect(captured[3], 'faster-whisper-small');
   });
