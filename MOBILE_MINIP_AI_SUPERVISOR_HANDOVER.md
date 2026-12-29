@@ -118,7 +118,7 @@ les exports `audit-meta.txt` / `audit-diff.patch` ont été produits en local ma
   modifier `firebase/firestore.rules` et ses tests, sinon l'écriture admin est refusée.
 - Hors périmètre, inchangé : tout enseignant lit `attendance` et `complaints` de **tous** les étudiants ; tout membre lit
   `sessions` et `classes`. L'étudiant ne lit plus le profil de l'enseignant (nom absent de sa vue de séance).
-- Les règles ne protègent pas contre les comptes de service : IAM (voir README §9).
+- Les règles ne protègent pas contre les comptes de service : IAM (voir `docs/SETUP_ET_IAM.md` §5).
 
 ## 8. Fonctionnement d'`AppState` à connaître
 
