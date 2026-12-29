@@ -9,7 +9,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 
 const CL1 = 'cl1';
 const CL2 = 'cl2';
@@ -411,5 +411,34 @@ describe('les autres collections ne changent pas de comportement', () => {
     await assertFails(claim('s1', { statut: 'accepted' }));
     await assertFails(claim('s1', { etudiantId: 'stu-cl1-b' }));
     await assertSucceeds(claim('s1'));
+  });
+
+  it('seul l\'enseignant de la séance l\'ouvre avec ses présences, la ferme et prévient les absents', async () => {
+    // Les deux lots d'AppState : createSession puis closeSession.
+    const open = (uid) => {
+      const db = as(uid);
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'sessions', 's1'), { classeId: CL1, profId: 'prof-cl1', statut: 'ouverte' });
+      batch.set(doc(db, 'attendance', 's1_stu-cl1-a'), { etudiantId: 'stu-cl1-a', seanceId: 's1', statut: 'absent' });
+      return batch.commit();
+    };
+    const close = (uid) => {
+      const db = as(uid);
+      const batch = writeBatch(db);
+      batch.update(doc(db, 'sessions', 's1'), { statut: 'fermee' });
+      batch.set(doc(db, 'notifications', 'n1'), { userId: 'stu-cl1-a', type: 'absence', read: false });
+      return batch.commit();
+    };
+    await assertFails(open('prof-cl2'));
+    await assertFails(open('stu-cl1-a'));
+    await assertSucceeds(open('prof-cl1'));
+    await assertFails(close('prof-cl2'));
+    await assertSucceeds(close('prof-cl1'));
+    await assertFails(
+      updateDoc(doc(as('stu-cl1-a'), 'attendance', 's1_stu-cl1-a'), { statut: 'present' }),
+    );
+    await assertFails(
+      setDoc(doc(as('stu-cl1-a'), 'notifications', 'n2'), { userId: 'prof-cl1', type: 'complaint', read: false }),
+    );
   });
 });

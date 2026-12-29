@@ -83,15 +83,6 @@ service cloud.firestore {
         && validClassLink(profile);
     }
 
-    // Un étudiant prévient l'enseignant de la réclamation qu'il dépose dans le même lot.
-    function alertsProfOfOwnComplaint() {
-      let alert = request.resource.data;
-      let complaint = getAfter(/databases/$(database)/documents/complaints/$(alert.entityId)).data;
-      return alert.type == 'complaint'
-        && complaint.etudiantId == request.auth.uid
-        && alert.userId == session(complaint.seanceId).profId;
-    }
-
     // Lecture des profils :
     //  - chacun lit le sien (isSelf : à la connexion, un compte sans profil apprend qu'il n'en a pas) ;
     //  - l'administration lit tous les profils ;
@@ -142,7 +133,7 @@ service cloud.firestore {
 
     match /notifications/{id} {
       allow read: if isSelf(resource.data.userId) || isAdmin();
-      allow create: if isStaff() || alertsProfOfOwnComplaint();
+      allow create: if isStaff();
       allow update: if isSelf(resource.data.userId) && onlyChanges(['read']);
       allow delete: if isAdmin();
     }

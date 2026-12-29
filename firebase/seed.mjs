@@ -211,16 +211,6 @@ const notifications = [
     read: false,
     createdAt: at(1, 12, 10),
   },
-  {
-    id: 'n4',
-    userId: 'u1',
-    type: 'complaint',
-    title: 'Nouvelle réclamation — Mohamed Aniss Hach',
-    body: 'Réclamation soumise pour Cours de Programmation (Oubli du professeur).',
-    entityId: 'r1',
-    read: false,
-    createdAt: at(1, 15, 31),
-  },
 ];
 
 const collections = { users, classes, sessions, attendance, complaints, notifications };
