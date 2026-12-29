@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.slidev/
+*.local
+.DS_Store
+components.d.ts
+BeSquare-Presentation.pdf
